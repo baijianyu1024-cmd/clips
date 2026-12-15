@@ -1,7 +1,8 @@
 import {useEffect,useState,type ImgHTMLAttributes} from 'react';
-type Runtime={request?:typeof fetch;storage?:Pick<Storage,'getItem'|'setItem'|'removeItem'>;media?:(url:string)=>Promise<string>;page?:(path:string)=>string;queueTitles?:(urls:string[])=>Promise<{url:string;title:string}[]>;local?:boolean;settings?:()=>void};
+type Runtime={cover?:(action:string,input?:unknown)=>Promise<unknown>;request?:typeof fetch;storage?:Pick<Storage,'getItem'|'setItem'|'removeItem'>;media?:(url:string)=>Promise<string>;page?:(path:string)=>string;queueTitles?:(urls:string[])=>Promise<{url:string;title:string}[]>;local?:boolean;settings?:()=>void};
 let runtime:Runtime={};
 export function configureClient(next:Runtime){runtime=next;}
+export const localCoverAPI=()=>runtime.cover;
 export const isLocalLibrary=()=>!!runtime.local;
 export const pageURL=(path:string)=>runtime.page?runtime.page(path):path;
 export const openStorage=()=>runtime.settings?.();

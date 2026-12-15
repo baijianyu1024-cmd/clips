@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {prepareDeskCovers, deskSeed, nextDeskSeed} from "../../extension/desk-covers.js";
+import {prepareDeskCovers, deskCoverKey, deskSeed, nextDeskSeed} from "../../extension/desk-covers.js";
 import {savePageCover} from "../../extension/cover-save.js";
 
 test("the shelf distributes scenes, then palettes and treatments before reusing one", () => {
@@ -44,6 +44,15 @@ function fixture() {
   };
   return {ctx,note,entries,calls};
 }
+test("the AI selection is independent of the source photo's de-duplication", () => {
+  const photo = { image: { key:"original" }, hash:"x", generated:{ key:"generated" } };
+  const a = { id:"a", cover:photo }, b = { id:"b", cover:{ ...photo, useGenerated:true } };
+  prepareDeskCovers([a,b]);
+  assert.equal(deskCoverKey(a), "original");
+  assert.equal(deskCoverKey(b), "generated");
+  assert.equal(deskCoverKey({ ...b, cover:photo }), undefined);
+  assert.equal(deskCoverKey({ ...a, cover:{ ...photo, seed:0 } }), undefined);
+});
 test("only a matching, current note gets its own image and identical bytes are not uploaded twice",async () => {
   const {ctx, note,entries,calls} = fixture();
   const saved = await savePageCover(ctx);
@@ -61,6 +70,8 @@ test("switching sources, stale capture and manual art selection never write to a
   let current = true;
   await savePageCover({...ctx,current:()=>current,capture:async()=>{current=false;return {base64:"anBlZw=="};}});
   note.cover = {seed:0};
+  await savePageCover({...ctx,capture:()=>assert.fail()});
+  note.cover = {generated:{key:"generated"},useGenerated:true};
   await savePageCover({...ctx,capture:()=>assert.fail()});
   assert.deepEqual(calls,[]);
 });

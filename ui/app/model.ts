@@ -18,7 +18,10 @@ export const coverSchema = z.object({
   image: imageSchema.optional(),
   hash: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   seed: z.number().int().min(0).max(0xffffffff).optional(),
-}).strict().refine(c => !c.hash || !!c.image, "封面图片缺失。");
+  generated: imageSchema.strict().optional(),
+  useGenerated: z.literal(true).optional(),
+}).strict().refine(c => !c.hash || !!c.image, "封面图片缺失。")
+  .refine(c => !c.useGenerated || (!!c.generated && c.seed === undefined), "AI 封面选择无效。");
 export const clipSchema = z.object({
   id: z.string().uuid(), text: z.string().trim().max(20000), thought: z.string().trim().max(20000),
   sourceUrl: z.union([sourceSchema.shape.url, z.literal("")]).default(""), sourceTitle: z.string().max(200), createdAt: dateString,

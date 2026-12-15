@@ -110,12 +110,17 @@ function illustration(seed,mini) {
   return image;
 }
 
+export function deskCoverKey({id, cover}) {
+  if (cover?.seed != null) return;
+  if (cover?.useGenerated) return cover.generated?.key;
+  if (cover?.hash && imageOwners.has(cover.hash) && imageOwners.get(cover.hash) !== id) return;
+  return cover?.image?.key;
+}
+
 export function mountDeskCover(canvas, note, options = {}) {
   if (!note || !canvas || typeof CanvasRenderingContext2D === "undefined") return () => {};
   const {mini = false, lazy = false, resolveMedia} = options;
-  const seed = deskSeed(note), cover = note.cover;
-  const photo = cover?.seed == null && (!cover?.hash || !imageOwners.has(cover.hash) ||
-    imageOwners.get(cover.hash) === note.id) && cover?.image?.key;
+  const seed = deskSeed(note), photo = deskCoverKey(note);
   let disposed = false, version = 0, observer;
   function paint() {
     const ctx = canvas.getContext("2d");

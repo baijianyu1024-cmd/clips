@@ -1,3 +1,4 @@
+import { createCoverService } from "./cover-service.js";
 import { startAgentBridge } from './agent-bridge.js';
 import { createLearningEngine } from "./learning-engine.js";
 import { retainMaterial } from "./learning-capture.js";
@@ -84,6 +85,27 @@ async function saveConfig(input) {
   if (input.remember) await chrome.storage.local.set({ savedApiKey: key });
   else await chrome.storage.local.remove("savedApiKey");
   return { configured: true };
+}
+
+const coverService = createCoverService({storage:chrome.storage, permissions:chrome.permissions, credentials:getConfig});
+async function coverAction(message) {
+  if (message.action === "status") {
+    const {configured, allowed, model} = await coverService.config("COVER_CONFIG_GET");
+    return { ready: configured && allowed, model };
+  }
+  if (message.action === "settings") {
+    await chrome.tabs.create({url:chrome.runtime.getURL("panel.html?settings=1&cover=1")});
+    return {};
+  }
+  const target = await getTarget();
+  if (message.action !== "generate" || !target || targetKey(target) !== message.context)
+    throw new Error("请在插件当前连接的资料库中生成封面。");
+  const timer = setInterval(() => chrome.runtime.getPlatformInfo(), 20000);
+  try {
+    return await coverService.preview(message.input, {
+      request: request => cloudRequest(request,target), check: () => assertTarget(target)
+    });
+  } finally { clearInterval(timer); }
 }
 
 const activeJobs = new Set();
@@ -241,6 +263,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (sender.id !== chrome.runtime.id || !['panel.html', 'library.html', 'learning.html', 'storage.html', 'agent.html'].some(page => sender.url?.split('?')[0].split('#')[0] === chrome.runtime.getURL(page))) return false;
+  const page = sender.url.split("?")[0].split("#")[0];
+  if (["COVER_CONFIG_GET","COVER_CONFIG_SAVE","COVER_CONFIG_CLEAR"].includes(message.type)) {
+    if (!["panel.html","storage.html"].some(path => page === chrome.runtime.getURL(path))) return false;
+    coverService.config(message.type,message.input)
+      .then(data => sendResponse({ok:true,data}), error => sendResponse({ok:false,error:error.message}));
+    return true;
+  }
+  if (message.type === "COVER_AI") {
+    if (page !== chrome.runtime.getURL("library.html") && page !== chrome.runtime.getURL("panel.html")) return false;
+    coverAction(message).then(data => sendResponse({ok:true,data}), error => sendResponse({ok:false,error:error.message}));
+    return true;
+  }
   dispatch(message).then(data => sendResponse({ ok: true, data })).catch(error => sendResponse({ ok: false, error: error.message || "操作失败，请重试。", status: error.status }));
   return true;
 });

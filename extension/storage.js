@@ -1,4 +1,5 @@
-import { adapter } from './adapter.js';
+import { adapter, native } from './adapter.js';
+import { mountCoverSettings } from './cover-settings.js';
 import { createFields, timeLabel } from './core.js';
 import { getTarget, setTarget, targetKey, handleStore, folderHandle } from './storage-target.js';
 import { openFolder, copyLibrary } from './folder-store.js';
@@ -10,6 +11,7 @@ import { installMarkdownEditors } from './markdown-editor.js';
 installMarkdownEditors();
 
 const $ = s => document.querySelector(s);
+mountCoverSettings($('#cover-settings'), adapter, native);
 const esc = x => String(x ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date = x => x ? new Date(x).toLocaleString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}) : '时间未记录';
 const safeURL = url => { try { const x=new URL(url); return ['https:','http:'].includes(x.protocol) ? x.href : ''; } catch { return ''; } };
@@ -35,6 +37,7 @@ async function refresh() {
   } catch(e) { connected=false; showSetup(); notice(e.message); }
 }
 function showSetup() {
+  $('#setup').append($('#cover-settings'));
   $('#setup').hidden=false; $('#settings').hidden=true; $('#library').hidden=true; $('#new-note').disabled=true;
   if (!target) {
     $('.utility-brand').removeAttribute('href');
@@ -197,6 +200,7 @@ function showSettings() {
   $('#setup').hidden = true;
   $('#library').hidden = true;
   $('#settings').hidden = false;
+  $('#settings').insertBefore($('#cover-settings'), $('#settings-error'));
   $('#current-folder').textContent = target.name;
   $('#settings-error').textContent = '';
 }

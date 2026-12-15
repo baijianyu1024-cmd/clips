@@ -19,6 +19,13 @@ export function createLibraryPlatform({adapter,target,tabs,baseURL,storage=local
  };
  const page=path=>{if(path==='/favicon.svg')return new URL('icons/32.png',baseURL).href;const url=new URL(path,'https://clips.local');const route=url.pathname==='/learn'?'learning.html'+url.search:url.pathname==='/extension-bridge'?'panel.html?settings=1':'library.html'+url.search;return new URL(route,baseURL).href;};
  return {local:true,request,page,settings:()=>adapter.open(new URL('storage.html',baseURL).href),storage:{getItem:k=>storage.getItem(prefix+k),setItem:(k,v)=>storage.setItem(prefix+k,v),removeItem:k=>storage.removeItem(prefix+k)},
+  async cover(action,input){
+   await assertCurrent();
+   const result=await chrome.runtime.sendMessage({type:"COVER_AI", action, input, context:scope});
+   if (!result?.ok) throw new Error(result?.error || "请重新加载 Clips 插件。");
+   await assertCurrent();
+   return result.data;
+  },
   async media(url){await assertCurrent();const key=new URL(url,'https://clips.local').searchParams.get('key');if(!media.has(key))media.set(key,adapter.cloud({path:'/api/media?key='+encodeURIComponent(key)}).then(async r=>{await assertCurrent();return r.dataUrl;}).catch(e=>{media.delete(key);throw e;}));return media.get(key);},
   async queueTitles(urls){await assertCurrent();return titlesFromTabs(urls,await tabs());}
  };

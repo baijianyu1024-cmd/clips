@@ -138,3 +138,26 @@ test('truncated final summary never becomes a saveable result or triggers a thir
   assert.equal(result.ok,false);assert.equal(calls,2);assert.match(result.error,/未完整/);
   const job=local['unconfigured:aiJob:cut-note'];assert.equal(job.status,'error');assert.equal(job.record,undefined);assert.equal(job.expectedCoreSummaryId,'saved-before');delete session.apiKey;
 });
+
+test("only settings pages manage the optional cover key, library sees just readiness", async () => {
+  const sender = page => ({id:chrome.runtime.id,url:chrome.runtime.getURL(page)});
+  const run = (page, message) => new Promise(resolve => listeners.message(message,sender(page),resolve));
+  const config = {type:"COVER_CONFIG_SAVE",input:{key:"fake-cover",remember:false}};
+  for (const name of ["library.html","agent.html","learning.html"]) {
+    assert.equal(listeners.message(config,sender(name),()=>assert.fail()),false);
+  }
+  assert.equal(listeners.message({type:"COVER_AI",action:"generate"},sender("storage.html"),()=>assert.fail()),false);
+  const previous=allowed; allowed=true;
+  try {
+    const saved = await run("storage.html",config);
+    assert.deepEqual(saved,{ok:true,data:{configured:true,remember:false,allowed:true,model:"flash"}});
+    assert.equal(session.coverApiKey,"fake-cover");
+    const ready=await run("library.html",{type:"COVER_AI",action:"status"});
+    assert.deepEqual(ready,{ok:true,data:{ready:true,model:"flash"}});
+    assert.deepEqual(await run("panel.html",{type:"COVER_AI",action:"status"}),ready);
+    const stale = await run("panel.html",{type:"COVER_AI",action:"generate",context:"wrong-target"});
+    assert.equal(stale.ok,false);
+    assert.match(stale.error,/资料库/);
+    assert.deepEqual(await run("panel.html?settings=1&cover=1",{type:"COVER_CONFIG_GET"}),saved);
+  } finally {delete session.coverApiKey;allowed=previous;}
+});

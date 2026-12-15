@@ -4,6 +4,16 @@ import path from 'node:path';
 import {existsSync} from 'node:fs';
 const root=process.cwd(),ui=existsSync('ui/app/notebook.tsx')?path.join(root,'ui'):root;
 await build({entryPoints:[path.join(ui,'app/cover-art.ts')],outfile:'extension/cover-art.js',format:'esm',platform:'browser',target:'chrome116',banner:{js:'// Generated from app/cover-art.ts by scripts/build-library.mjs.'}});
+// Share the sidebar's existing cover cache and renderer while keeping React lazy.
+await build({
+ entryPoints:['extension/panel-cover-entry.jsx'],outfile:'extension/panel-cover.js',
+ bundle:true,format:'esm',platform:'browser',target:'chrome116',jsx:'automatic',
+ minify:true,legalComments:'eof',define:{'process.env.NODE_ENV':'"production"'},
+ alias:{'@/app':path.join(ui,'app'),'@/lib':path.join(ui,'lib'),'@/extension':path.join(root,'extension')},
+ plugins:[{name:'panel-print',setup(builder) {
+   builder.onResolve({filter:/^@\/extension\/desk-covers\.js$/},()=>({path:'./desk-covers.js',external:true}));
+ }}]
+});
 const result=await build({entryPoints:['extension/library-entry.jsx'],outfile:'extension/library-app.js',bundle:true,format:'esm',platform:'browser',target:'chrome116',jsx:'automatic',minify:true,metafile:true,legalComments:'eof',define:{'process.env.NODE_ENV':'"production"'},alias:{'@/app':path.join(ui,'app'),'@/lib':path.join(ui,'lib'),'@/extension':path.join(root,'extension')},plugins:[{name:'plain-css',setup(build){build.onLoad({filter:/globals\.css$/},async args=>({contents:(await readFile(args.path,'utf8')).replace('@import "tailwindcss";',''),loader:'css'}));}}]});
 const names=new Set(Object.keys(result.metafile.inputs).filter(p=>p.includes('node_modules/')).map(p=>p.split('node_modules/').at(-1).split('/').slice(0,p.split('node_modules/').at(-1).startsWith('@')?2:1).join('/'))),notices=[];
 for(const name of [...names].sort()){const pkg=JSON.parse(await readFile(`node_modules/${name}/package.json`));let license='';for(const f of ['LICENSE','LICENSE.md','LICENSE.txt'])try{license=await readFile(`node_modules/${name}/${f}`,'utf8');break;}catch{}if(!license)throw Error('Missing license '+name);notices.push(`${name} ${pkg.version}\n${license}`);}

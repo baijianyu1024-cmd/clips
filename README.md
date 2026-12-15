@@ -2,7 +2,7 @@
 
 在浏览器中边读边记，把摘录、想法、截图和视频引用保存到自己的文件夹。
 
-Clips 是一个 Chrome 扩展，包含侧边栏和本地笔记库。**不需要 ChatGPT 账号、不需要部署服务器。** 普通记录无需 API Key；AI 功能使用你自己配置的 DeepSeek / Supadata 账号。
+Clips 是一个 Chrome 扩展，包含侧边栏和本地笔记库。**不需要 ChatGPT 账号、不需要部署服务器。** 普通记录无需 API Key；AI 功能按需配置 DeepSeek、Supadata 或火山方舟。
 
 [下载安装包](https://github.com/baijianyu1024-cmd/clips/releases/latest/download/clips-chrome-extension.zip) · [更新日志](CHANGELOG.md) · [所有版本](https://github.com/baijianyu1024-cmd/clips/releases) · [隐私说明](PRIVACY.md) · [自行二次开发](DEVELOPMENT.md)
 
@@ -52,10 +52,13 @@ Clips 是一个 Chrome 扩展，包含侧边栏和本地笔记库。**不需要 
 | --- | --- |
 | 普通笔记、图片、标签、导出 | 无 |
 | 核心摘要、理解与翻译 | DeepSeek |
+| AI 封面（选填） | [火山方舟](https://ark.volcengine.com/region:cn-beijing/apikey) · 豆包 Seedream 5.0 Flash（默认）或 4.0 |
 | 获取 YouTube 字幕 | Supadata |
 | YouTube Overview、字幕与引用翻译 | Supadata + DeepSeek |
 
-模型名称可在设置中修改；当前默认 `deepseek-flash`。图片理解要求模型支持图像输入，请使用服务商当前支持的模型。模型可用性、配额及 API 费用由各服务商决定。
+首次设置或「阅读设置 → AI 封面」可选填独立的火山方舟 API Key。在侧栏点当前笔记的封面，或在笔记库选「更换封面」。点「AI 封面」确认模型，选风格后点「生成一张」，预览后再保存。每次生成都可能计费。留空可照常使用原图和本地插画。
+
+DeepSeek 模型名称可在设置中修改，当前默认 `deepseek-flash`。图片理解要求模型支持图像输入，请使用服务商当前支持的模型。模型可用性、配额及 API 费用由各服务商决定。
 
 Key 默认仅保留到浏览器会话结束，勾选「记住到本机」后才保存在插件本机存储中；不会写进笔记文件夹或 Markdown 导出。不提供公共 Key，也不要求把 Key 写入源码、`.env` 或 GitHub。
 

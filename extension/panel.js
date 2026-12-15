@@ -13,8 +13,11 @@ import { youtubeId, youtubeUrl } from "./youtube.js";
 import { createTranscriptPanel } from "./transcript-panel.js";
 import { canonical, findNote, matches, startPageNote, timeLabel } from "./core.js";
 import { adapter, native } from "./adapter.js";
+import { mountCoverSettings } from "./cover-settings.js";
 import { installMarkdownEditors, isMarkdownFocused } from './markdown-editor.js';
 import { mountDeskCover, prepareDeskCovers } from "./desk-covers.js";
+import { createLibraryPlatform } from "./library-platform.js";
+import { getTarget } from "./storage-target.js";
 import { savePageCover } from "./cover-save.js";
 import { createMetadataEditor } from './note-fields.js';
 
@@ -113,7 +116,7 @@ function notice(message, error = false) {
   const openDialogs = [...document.querySelectorAll("dialog[open]")];
   const dialog = openDialogs.at(-1);
   let el = $("#notice");
-  if (dialog) { el = dialog.querySelector(".dialog-notice"); if (!el) { el = document.createElement("div"); el.className = "notice dialog-notice"; el.setAttribute("role", "status"); dialog.querySelector(".dialog-head").after(el); } }
+  if (dialog?.querySelector(".dialog-head")) { el = dialog.querySelector(".dialog-notice"); if (!el) { el = document.createElement("div"); el.className = "notice dialog-notice"; el.setAttribute("role", "status"); dialog.querySelector(".dialog-head").after(el); } }
   el.hidden = !message; el.classList.toggle("error", error); el.replaceChildren(document.createTextNode(message));
 }
 function pendingWrite(key, value) {
@@ -176,6 +179,52 @@ function renderPage() {
     : '<p class="hint">打开一篇文章或视频，或选择已有笔记。</p>';
 }
 const coverMarkup = '<canvas class="panel-cover" width="112" height="60" aria-hidden="true"></canvas>';
+async function changePinnedCover() {
+  const note = active();
+  if (!native || !note || !storageTarget || targetChanged || !connected) throw new Error("请先重新连接资料库。");
+  if ($("dialog.cover-dialog[open]")) return;
+  const { openPanelCover } = await import("./panel-cover.js");
+  const platform = createLibraryPlatform({
+    adapter: { ...adapter, target: getTarget }, target: storageTarget, baseURL: chrome.runtime.getURL("panel.html")
+  });
+  const assertCurrent = () => {
+    if (targetChanged || active()?.id !== note.id || active()?.revision !== note.revision)
+      throw new Error("当前笔记有更新，请重新打开封面窗口。");
+  };
+  assertCurrent();
+  openPanelCover({
+    note,
+    runtime: {
+      media: platform.media,
+      request: (...args) => { assertCurrent(); return platform.request(...args); },
+      async cover(action, input) {
+        if (action === "settings") {
+          await showSettings(true);
+          await new Promise(resolve => $("#settings").addEventListener("close", resolve, {once:true}));
+          return;
+        }
+        assertCurrent();
+        return platform.cover(action, input);
+      }
+    },
+    async save(original, cover) {
+      // Keep the revision from the preview. Never retry a replacement on a newer note.
+      assertCurrent();
+      const {note:saved} = await adapter.cloud({method:"PATCH", body:{
+        id:original.id, revision:original.revision, action:"set_cover", cover
+      }});
+      if (!targetChanged && (notes.find(item => item.id === saved.id)?.revision ?? Infinity) <= saved.revision) {
+        upsert(saved);
+        prepareDeskCovers(notes);
+        if (activeId === saved.id) {
+          renderActive();
+          notice("封面已保存。");
+        }
+      }
+      return saved;
+    }
+  });
+}
 function renderActive() {
   const note = active();
   $("#composer").hidden = !note;
@@ -193,7 +242,8 @@ function renderActive() {
   const meta = [type, note.published && "发布于 " + note.published, note.timestamp].filter(Boolean);
   const title = note.title || "未命名笔记";
   heading.innerHTML = `<div class="note-heading">
-    <h1><button type="button" data-action="review" title="打开这篇笔记 · ${escape(title)}">${coverMarkup}<span>${escape(title)}<span aria-hidden="true"> ↗</span></span></button></h1>
+    ${native ? `<button type="button" class="pinned-print" data-action="change-cover" aria-label="更换封面" title="更换封面">${coverMarkup}</button>` : coverMarkup}
+    <h1><button type="button" data-action="review" title="打开这篇笔记 · ${escape(title)}"><span>${escape(title)}<span aria-hidden="true"> ↗</span></span></button></h1>
     <p class="note-publication">${escape(meta.join(" · "))}</p>
   </div>
   <div class="note-info-actions">
@@ -202,7 +252,7 @@ function renderActive() {
     <button class="quiet" data-action="star" aria-pressed="${!!note.starred}" title="${note.starred ? "取消星标" : "星标"}" aria-label="星标">${note.starred ? "★" : "☆"}</button>
     <details class="note-more">
       <summary aria-label="更多笔记操作" title="更多笔记操作">•••</summary>
-      <div><button class="quiet" data-action="edit-metadata">编辑信息</button><button class="quiet danger" data-action="delete-note">删除笔记</button></div>
+      <div><button class="quiet" data-action="edit-metadata">编辑信息</button>${native ? '<button class="quiet" data-action="change-cover">更换封面</button>' : ''}<button class="quiet danger" data-action="delete-note">删除笔记</button></div>
     </details>
   </div>`;
   releasePinnedCover = mountDeskCover(heading.querySelector("canvas"), note, {mini:true, resolveMedia:savedImageURL});
@@ -475,7 +525,8 @@ async function showChooser() {
     chooser.addEventListener("close", () => observer.disconnect(), {once:true});
   }
 }
-async function showSettings() {
+mountCoverSettings($("#cover-settings"), adapter, native);
+async function showSettings(focusCover = false) {
   const config = await adapter.config(), captions = await adapter.transcriptConfig();
   $("#supadata-key").value = ""; $("#supadata-key").placeholder = captions.configured ? "已配置；留空保留当前 Key" : "仅在此处填写";
   $("#supadata-remember").checked = captions.remember; $("#supadata-state").textContent = captions.configured ? "已配置 Key" : "尚未配置 Key";
@@ -484,7 +535,12 @@ async function showSettings() {
   $("#remember").checked = config.remember;
   $("#key-state").textContent = config.configured ? "已配置 Key" : "尚未配置 Key";
   if (!native) { $("#settings-hint").textContent = "安装插件后在本机填写 DeepSeek Key。此演示页不接收密钥，也不调用 AI。"; $("#api-key").disabled = true; $("[data-action='save-settings']").disabled = true; }
+  if (focusCover) {
+    $("#api-key").closest("details").open = false;
+    $("#cover-settings").open = true;
+  }
   $("#settings").showModal();
+  if (focusCover) $("#cover-settings summary").scrollIntoView({block:"nearest"});
 }
 async function showAI() {
   aiPreparation++; aiPreparing = false;
@@ -674,6 +730,7 @@ async function execute(action, button) {
     finally { button.disabled = false; button.textContent = "补译中文"; }
     return;
   }
+  if (action === "change-cover") return changePinnedCover();
   if (action === "edit-metadata") return metadataEditor.open(active());
   if (action === "star") {await mutate(activeId,"star",{});renderActive();return;}
   if (action === "edit-content") return recordEditor.open(active(),button.dataset.id,button.dataset.kind);
@@ -805,7 +862,10 @@ async function init() {
   if (await adapter.pending()) notice("有一段右键暂存的摘录。开始笔记后，点「摘下选中文字」加入草稿。");
   await restoreImageDraft(); render(); offerPageCover();
   await renderQuickQuotes();
-  if (native && new URL(location.href).searchParams.has('settings')) await showSettings();
-  if (native) { adapter.youtubeEntry().catch(() => {}); await consumeRecordEdit(); }
+  if (native) {
+    const params = new URL(location.href).searchParams;
+    if (params.has("settings")) await showSettings(params.get("cover") === "1");
+    adapter.youtubeEntry().catch(() => {}); await consumeRecordEdit();
+  }
 }
 init().catch(e => notice(e.message, true));
