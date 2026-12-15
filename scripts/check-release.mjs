@@ -10,7 +10,7 @@ assert.equal(manifest.manifest_version, 3);
 assert.equal(manifest.host_permissions?.length || 0, 0, 'No required remote host permissions');
 assert.equal(manifest.content_scripts?.length || 0, 0, 'No private-site content scripts');
 assert.equal(manifest.externally_connectable, undefined);
-const permittedOrigins = new Set(['https://api.deepseek.com/*', 'https://api.supadata.ai/*', 'https://www.youtube.com/*', 'https://youtube.com/*', 'https://m.youtube.com/*', 'http://127.0.0.1/*']);
+const permittedOrigins = new Set(['https://ark.cn-beijing.volces.com/*', 'https://api.deepseek.com/*', 'https://api.supadata.ai/*', 'https://www.youtube.com/*', 'https://youtube.com/*', 'https://m.youtube.com/*', 'http://127.0.0.1/*']);
 assert.ok(manifest.optional_host_permissions.every(origin => permittedOrigins.has(origin)));
 
 // This catches accidental private-deployment exports, not all secrets. Run Gitleaks too.

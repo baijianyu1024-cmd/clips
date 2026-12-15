@@ -84,6 +84,22 @@
 .utility-row :is(.hint, .muted), .utility-caption { color: var(--muted); font-size: 13px; }
 .utility-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .utility-actions > :is(button,a) { min-height: 36px; }
+#cover-settings #cover-model {
+  width: auto; max-width: 100%; min-width: 0; padding: 6px 8px; min-height: 34px;
+  font: inherit; color: var(--ink); background: white; border: 1px solid var(--line); border-radius: 6px;
+}
+.storage-page #cover-settings { color: var(--ink); }
+.storage-page #cover-settings summary { font-size: 14px; font-weight: 550; }
+.storage-page #cover-settings summary span { color: var(--muted); font-size: 13px; margin-left: 5px; font-weight: 400; }
+.storage-page #cover-settings form { max-width: 32rem; margin: 14px 0 4px; }
+.storage-page #cover-settings .hint { font-size: 13px; line-height: 1.65; }
+.storage-page #cover-settings :is(.settings-field-label, .checkline, .dialog-actions) {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between;
+}
+.storage-page #cover-settings .settings-field-label { margin-bottom: 6px; }
+.storage-page #cover-settings .settings-field-label a { font-size: 13px; color: var(--accent); }
+.storage-page #cover-settings .checkline { margin-top: 12px; justify-content: flex-start; gap: 6px; font-size: 13px; }
+.storage-page #cover-settings input[type=checkbox] { margin: 0; }
 .desk-utility summary { width: fit-content; color: var(--accent); font-size: 13px; cursor: pointer; }
 @media (max-width: 580px) {
   .utility-row { grid-template-columns: minmax(0,1fr); gap: 6px; padding-block: 16px; }

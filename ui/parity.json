@@ -51,7 +51,8 @@
     "app/reading-type.tsx",
     "app/source-annotations.ts",
     "app/cover-button.tsx",
-    "app/cover-button.css"
+    "app/cover-button.css",
+    "app/cover-client.ts"
   ],
   "uiVariants": {},
   "shared": [
@@ -122,7 +123,11 @@
     "cover-capture.js",
     "cover-state.js",
     "cover-save.js",
-    "desk-covers.js"
+    "desk-covers.js",
+    "cover-service.js",
+    "cover-generator.js",
+    "cover-settings.js",
+    "panel-cover-entry.jsx"
   ],
   "variants": {
     "learning-local.js": {
@@ -134,11 +139,11 @@
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "adapter.js": {
-      "reference": "05e8cc755a562cd126dfd71007a35e4382d6c3e2e3bed067ba4dba31ce6f8132",
+      "reference": "a625aa94b1e2ffb0f78b23fe1943796dbfe83a6693251cfec7b4b2372b072eba",
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "storage.html": {
-      "reference": "349ef7c5c8f873a01dc4dbdb3ab481ebb37dcca8b4a4152905848f931683b4a9",
+      "reference": "0fd8ccb56095f16e1e94a783ece84ce9d533659d0cb3771044529eda8d0bd6df",
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "core.js": {
@@ -146,7 +151,7 @@
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "background.js": {
-      "reference": "01fc45f9608da0a5ceed0a7dc383033122433f23798a5019b56d492da88f8bd7",
+      "reference": "e95bc288b0c3fe12a316b87c3e8564a32245f78d51dbc909483b7df21a89551b",
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "library.js": {
@@ -158,7 +163,7 @@
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "panel.js": {
-      "reference": "4ca6ebd8f83eb3ea745ec3cfe862139efce17f0e7e40c723f1267ce5aa2a6497",
+      "reference": "ad47b151a0384450d3d453b38149a2b2f5a04161cab8df577ba932c79f4f8cba",
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "storage-target.js": {
@@ -170,16 +175,16 @@
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "manifest.json": {
-      "reference": "e1d05587f5bca67cccf40758009af03f88b3cf346fe6c270526a1bdf0f754709",
+      "reference": "da2275b637560bcd5ea70f4e795099810e328575c0c6e2a5f56883e02b15a191",
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "storage.js": {
-      "reference": "4209aa95cce248408b8f4951b85bb9ff1fc5c2e6064c3ba233b4614b2901851d",
+      "reference": "e09c689f14f49563319c14479a6626e605e194c0c089e02651cd31586531d841",
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     }
   },
   "public": {
-    "ui/app/client-runtime.tsx": "e35347efbb05453eda4f982da60d6e2967a20927ad1868e110191b5c983ed0ff",
+    "ui/app/client-runtime.tsx": "31a4a73384ff8beb604a1c7f297435cee0f4d86db1387f7ed7bf13bb89b45088",
     "ui/app/core-summary.tsx": "119550e9de1fa271d7a99d927d94faed6b021e0d16db7f0c73a727e0fba19245",
     "ui/app/globals.css": "1077550e87a84724d768a37f929c363e8352a71bf626f96327ffa31e466d6216",
     "ui/app/library-home.css": "0af63e4b2fd894767e9ceca3035986ff38d02807e80b72983fc38c49df34b178",
@@ -187,7 +192,7 @@
     "ui/app/library-records.ts": "6ef465c40c041d8302edce32050e3f6456a89c248b45290000286e914db7f6ba",
     "ui/app/library.css": "14c0bd1937984bdb61698d1dbc63b9504da8c3175e948f6f0fa734a51c0d89e1",
     "ui/app/markdown.tsx": "93e69f9f5dc8bed2637fbfbb589ebd876d51fce3ba2f43b4c0241a8928c74aca",
-    "ui/app/model.ts": "8ba4821c0b82939e50fd00ed06c50b1df655163d1a775b4528cd9a3f423d93ef",
+    "ui/app/model.ts": "029cee6c1d655b943bca55b6b9ee8f2672722bd0cb87627ded012f18915ab912",
     "ui/app/note-content.css": "638fd991978a4f814f0f19d2571fba9d3aff16e7a1d017bc15b45b833ecf78e1",
     "ui/app/notebook.tsx": "c7bf41e6ba06460ee436ffbc102edb8e0426cbf1ca31881704e7651551eb511c",
     "ui/app/queue-titles.ts": "3e35aea809045ca1b4837de4faaac17c3a89d1b7fab87f8551b0eabc8aa5ad80",
@@ -215,20 +220,20 @@
     "extension/learning-local.js": "4bbbde68096983221211976709da6779a40106bfcdc08125d5cf53c31edcda3f",
     "extension/quote-translation.js": "b768cf244c8db51072f6d3a6a0c00219eb50d35937973aafde9ed5bf2b1c465e",
     "extension/content-edit.js": "77d015316b8739e845d45e7cf6247f8a49686272667d9c9f55e23e754f865c97",
-    "extension/library-platform.js": "13dd485840693f0663f2c1fb3d21dedc75faaa9d161f28e45c4323671d668e45",
+    "extension/library-platform.js": "8f27011f8c57d35f00e444691cd3610d41d436146a6848c871e46d6d004abf00",
     "extension/preview.html": "3fe8e2063168fe5535b47c0262c151ad07d03150ec5e1d985d748a55494f32c6",
-    "extension/adapter.js": "44e703313fcbd9db7f3a9f3307928974c63d04f8f1b5c54bb4474ae5e2a67a08",
+    "extension/adapter.js": "82120808f539fa8d488faa7f838228991fb2a9e8d358b78028f099b5d353340b",
     "extension/quote-context.js": "43a7482cf724f1f8c884cafeb428c86b2293b9a8c8740134b8286fb64479b3d7",
     "extension/markdown-editor.js": "046b44dffb499c42cc3645fe52f38f32d4123a7510e5944c5ab210d6ff854c2a",
     "extension/library.css": "bcb29644a1b7584142c7c6e4dc2ff7764275427eb572b790c5b935fa753aaca4",
     "extension/transcript-assistant.js": "f7b2f322caa78714d2c5b3b0c522b6aae403f411c78919418dc4fdbdbdc225e0",
     "extension/transcript-ai.js": "a0ac8be7ad2491040d246f8de177e8e0d3fe679e3431831ac25a3237ee7455ba",
-    "extension/storage.html": "7a4bf72b13bb34671546b64263861c12ab1e3478280abd4cd478f46158ec7883",
+    "extension/storage.html": "3c512e45e96042517dcbbc4464e5c568fed313d7c29acda38da2d9ba0d6e2e33",
     "extension/link-metadata.js": "8266adbd9170caf86b8e7941b3f7e7245875b136989ccdad8443fe8e85b095f5",
     "extension/youtube-entry.js": "617b5b8cbe005a347bdd26bf565221bc767aa46f125fc93284da89f30a229f3c",
     "extension/learning-engine.js": "649d1f0345c06412aca4e2a57a34851f77a083d8099514657e671fa80f8f99d6",
     "extension/core.js": "33f498aa4286678cdd3daa3fdae3d93aed6bbc578fa863d04a6aa5b10ecfa234",
-    "extension/background.js": "f0204e751ac3f9371b7bc23b41e7c5172b8f1ea312f44a2a135ccbb5ce83e024",
+    "extension/background.js": "d49be600d1a5e1923d5e37a1ce4890f814a9161db931c6ee96657f0fa072dabb",
     "extension/queue-title-sync.js": "22e0c268a2e7d84cbd8e5e654e80ece69ed6fa637ba106ebc3d1cd998a098edf",
     "extension/library-entry.jsx": "e4d3e0bad2edbe3dbbca784722cc7688d5d0a23446b43a40c24ef4b1ba339772",
     "extension/learning.html": "7d612163d73f4e8659f514e2fbb12aec0e74953637fa637081afaac45dc2ded6",
@@ -245,20 +250,20 @@
     "extension/youtube.js": "ae7aadb7844d5c02a28f42c86914621a78a33fdb6f9cfc5a3ad7ad732bb84084",
     "extension/record-editor.js": "ea7c21e8f8aa9d33255549aa3010b1e6ec891e58045e7508a882ba33fbb3de6e",
     "extension/save-context.js": "a1495dce554e2ba77016f7c7c995a1ca0ade0292a08cadd6c2c6b32ac1ec7e4a",
-    "extension/panel.js": "e3df60ca00750e3ed8f04668047fce7893d064c968db3cad5f24755fbc9eb685",
+    "extension/panel.js": "a21e5e09e5628bc308f87ed861cedf0d098f989278a10ab28d18c55b6f16be0b",
     "extension/draft-store.js": "cb0e59d36aa568ce9c7efedf85a9df4baa0c53923f15be2b5befae622c02d8d4",
     "extension/note-fields.js": "a2c191fa3c0b7a67672544b591a8f3777add8e7b63af210b6c5689c55f265f5c",
     "extension/transcript-panel.js": "8269d63f547fe073db234b7bb0bddd2c958d0487cd06e9482facdd79461bd51c",
     "extension/summary-save.js": "de7d2df2b4ddbfd6461f88265d94c0a85823f253f9a1de951f30ca74ec9339ec",
     "extension/ai-stream.js": "6b6d281cb1b56510ba5f3a43a3d3515f7303bc3dfb0fed2d251ffcfd25685cc3",
-    "extension/folder-store.js": "4187029ae15a695594782de51d7ba9cab1927928e3f0d1a28ff03a1b9bf617c2",
+    "extension/folder-store.js": "ea115739075a9f9d7474917b438f79ae91c47e4999c723315f5a64f5e4508be4",
     "extension/quick-quote.js": "b55d0bebd6c9f3b3d93f18ba68ebe76b57e967619fb58b301d979686a8d2381f",
     "extension/storage-target.js": "cdf5e9778b829c8d783fe0b4bfa6fce1bca341a6ac46377c83da5fe4adff66fd",
     "extension/THIRD_PARTY_NOTICES.txt": "bdd7dccb73386edcce4d0c5318af9a305b789a6c18883aed4fd5c236acf4fde8",
     "extension/page-content.js": "d566abb493b102cd0d6bb31749088280ab2230f6c2d964a295a4fbdf9c792763",
-    "extension/panel.html": "89e58d0f364309fa2d1f819aa4ce08719911b4951adc563f5e8dbd5dc70f4195",
+    "extension/panel.html": "1f9799884f9abf3cd6689225e5169433b157c3b51439a5435232bccfb33c9043",
     "extension/learning-ui.js": "0e47502278fc4525f1dba78b96354c2d2374b9519b8c081dc1e0c01506241332",
-    "extension/manifest.json": "220c1ee27c6592e2f70e8bdff7004d031cd3c633c9f3e18c3bca915f4951615b",
+    "extension/manifest.json": "11f52cb31287b2e9027cb39b8a532b1a6a1f078b240b450a0408529a5300d1ff",
     "extension/stream-request.js": "e320b5fb39fda800ce9df347a6812c7be60af2807baddd3baa57cafd2da2d26a",
     "extension/transcript-service.js": "113edd0679a3d2c1be56200befaebbe9131fdc6ecbe0d840ba0917464aba670d",
     "extension/visual-material.js": "ce3bf3e58b2b269021fa536bab412e1146f99357518968503ae47c374d238ca7",
@@ -267,9 +272,9 @@
     "extension/learning-capture.js": "d6f8c24d19d215f2a7afd45da8f7e48b3bd016de89d6a0af136eaadcc89be693",
     "extension/learning-retrieval.js": "6a9a06b71442243193c591233ba79cbc9072f54be493d6beb6789339ad3cfb70",
     "extension/image-drafts.js": "662a44b6f0f2f64847a59904a7b010ad670c32c4c5e6b8e740b3c5e45e098a95",
-    "extension/panel.css": "39b989eb1b73051b97905442b3e280614fa95a6ac60a1d7badd0faa7a37041da",
+    "extension/panel.css": "5957705a5af87d5ba2eb9b0c158d6364e1155046902cb8b0b5f65b50447e3bf5",
     "extension/summary-policy.js": "e181d4cb19fcb5be5d271f06af94239e7d7039e6daa63528b9d9d31a4066e803",
-    "extension/storage.js": "b595f8d40e39eca007e03df9a17f43fb850f041bd603304aa0f7319f8a61d16e",
+    "extension/storage.js": "6fd9ee4740b256355f63b8fd9eacc77a958d16abbdbb23b56f0b001058a7d04e",
     "extension/markdown.js": "f4d6f2968fefeb20ccc10e853fca45acdb1f951fe53e160012b78d4f9e277368",
     "extension/icons/128.png": "7724f4dd5821469aafb888146146a1de563daf18b3e4170a9baf941ccac745ef",
     "extension/icons/16.png": "42a30d0e9dbe19876045df018efe66016bfbf030b5e3bdec16317dccc33c7b04",
@@ -296,7 +301,7 @@
     "ui/app/library-record-feed.css": "c2b6dcca1a66f6acb03de2cdcb5a1c4a60109898650729b5eb0156df7ef83fba",
     "ui/app/desk-shell.css": "0542bbbc416ca6504f93adbece8318eeae3875cd9121b3a96ed095cb424cfedf",
     "ui/app/learn/workspace.tsx": "9edba2a4317eb4ceb56dc10f4a847c66605bd050f66c78b77b4c7e3bc5653b56",
-    "extension/desk-theme.css": "76f1a8941545b841077a7eab71d60f4a6a4bc061f72fc88f9b82952fd7cd8b73",
+    "extension/desk-theme.css": "408905baa22b24afbfc5fe2728f1675912c449d5f82f95fa7a26645bd6a2044b",
     "ui/app/cover-art.ts": "156c6bfd3a0a01217283b97d9de4bdc7812df324719715056c26e166ce8e517b",
     "ui/app/note-cover.tsx": "3430b7311b0a24b701a3c79ac075a20d0b7923329a4c0ca9d3479435e70e82bd",
     "ui/app/reading-bookmark.ts": "89406270e49db3647b5a5bbcfd3ee8df0d204d6e3ea63d4d273378f109c323db",
@@ -306,11 +311,16 @@
     "ui/app/reading-type.tsx": "fee74451d4a2db833eebacddc220a7a70fb4475149066cd2df6609c0860bf37c",
     "ui/app/source-annotations.ts": "afbe1b3f9c4e4252750909c8fb0d5146681b95eec73c8062331212da57e8a600",
     "extension/cover-art.js": "250e5733504b492e28b7eb17ca8d13e587f2a67d6c4f51328bc0261f6e749385",
-    "ui/app/cover-button.tsx": "d58d4b181a14bbfb7c2a11cc505708483f4a9232f1dfa1ffdc3c8c8580e77bcd",
-    "ui/app/cover-button.css": "a222ed6bdb215119d6389d96af5afddb1d97161ccd571a914452850c222f056c",
+    "ui/app/cover-button.tsx": "925727ed4f4b1d70865ae82f2ac3a4868c01cb44b537acd50c59500308c69926",
+    "ui/app/cover-button.css": "37bd8c80cd218e6e7be7a4ca90ffc40eb863a33a77bd415c1d606fcbed135d8f",
     "extension/cover-capture.js": "61919a44d6e0f300576408cb65b4b999664ce4b13bef04a23cc3f8fdb88fbce1",
-    "extension/cover-state.js": "4afb893209970715d114fcc1beaaec5f4f49034a97b33f5fd0fcc9abc92c45ec",
-    "extension/cover-save.js": "15dd30ae4339dd4f5b8c06e9eeab1d95a8c75e32696f5b2ea87c858e2d1c0271",
-    "extension/desk-covers.js": "1675d1c705d1272cb447f503e25fd12d177f90cb6e80b47261123e9396cace59"
+    "extension/cover-state.js": "017d829b80c79a69bc2424b3cc2465ed91975f400380a730f1ef943c8700ed8b",
+    "extension/cover-save.js": "756fe20272459ab10bce2f487eaf9192357710ecc68811746ae7e5c8cac8c71e",
+    "extension/desk-covers.js": "f368e8e0533c39a04b36a833dc8706a10ef78ffd922e36f329ae294ce547910d",
+    "ui/app/cover-client.ts": "86d70e030de3d68098cac1da8005f60df8cd11769c73cede3650cc310d624857",
+    "extension/cover-service.js": "3afc7ee0669bb61e0d5a4997635f06bc1cbda81ac813323caaed8537c7e6666c",
+    "extension/cover-generator.js": "7626e8333d72c5453df287b77b419ce04098a34757a2e92ef3b6ae14059550bd",
+    "extension/cover-settings.js": "e90692793b20e4af90c959f28fb44fedad76eddd3128cd84cf79830abcf2726b",
+    "extension/panel-cover-entry.jsx": "489e55792b31c6f3aed2c19a6151f3a5e3dd3964e73bf4739ce8c08f7b737d7e"
   }
 }

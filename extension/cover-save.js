@@ -8,7 +8,7 @@ export async function savePageCover({page, id, notes, current, request, capture 
     if (!current()) return;
     const note = notes().find(n => n.id === id);
     if (note && !note.deletedAt && !note.archived && !note.cover?.image &&
-        !note.cover?.hash && note.cover?.seed == null && matches(note, page.url)) return note;
+        !note.cover?.hash && !note.cover?.useGenerated && note.cover?.seed == null && matches(note, page.url)) return note;
   }
   if (!eligible()) return;
   const jpeg = await capture(page.id, page.url);

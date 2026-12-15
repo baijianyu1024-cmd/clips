@@ -1,5 +1,5 @@
 import { removeContent, applyNoteChanges } from './record-actions.js';
-import { validateCover, nextCover } from './cover-state.js';
+import { coverImages, validateCover, nextCover } from './cover-state.js';
 import { findNote } from './core.js';
 import { retireQueueDuplicates } from './queue-links.js';
 import { canonical, createFields } from './core.js';
@@ -165,7 +165,7 @@ export function createFolderRepository(root, id, lock = task => task()) {
     validateLibrary(data);
     const prefix = await sha256(id);
     for (const n of data.notes) {
-      const images=[...(n.cover?.image ? [n.cover.image] : []),...(n.images||[]),...(n.legacyRecordImages||[]),...(n.coreSummary?.images||[]),...(n.coreSummaryHistory||[]).flatMap(s=>s.images||[]),...n.clips.flatMap(c=>c.images||[])];
+      const images=[...coverImages(n.cover),...(n.images||[]),...(n.legacyRecordImages||[]),...(n.coreSummary?.images||[]),...(n.coreSummaryHistory||[]).flatMap(s=>s.images||[]),...n.clips.flatMap(c=>c.images||[])];
       for (const image of images) {
         if(!new RegExp(`^${prefix}/[a-f0-9-]{36}\\.(png|jpg|webp|gif)$`).test(image?.key)) throw new Error('图片不属于当前资料库。请重新添加图片。');
         await fileAt(root,'images/'+image.key);

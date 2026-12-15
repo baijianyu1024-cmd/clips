@@ -15,3 +15,27 @@ dialog.cover-dialog {margin:auto; width:min(420px,calc(100vw - 28px)); max-heigh
 .cover-dialog button:disabled {opacity:.5; cursor:default}
 .cover-dialog [role=alert] {font-size:13px; color:#993627; overflow-wrap:anywhere}
 @media (max-height:480px) {.cover-dialog .print-proof{max-width:44dvh;margin:auto}}
+.cover-dialog .print-proof{position:relative}
+.cover-dialog .print-proof img{display:block;width:100%;height:100%;object-fit:cover}
+.cover-dialog .print-proof [role=status]{position:absolute;inset:0;display:grid;place-items:center;color:white;background:#0a251cb8;font-size:14px}
+.cover-dialog .print-select{justify-content:start;gap:3px}
+.cover-dialog .print-select [aria-expanded]{margin-left:auto}
+.cover-dialog button[aria-expanded=true],.cover-dialog button.generate-print{background:#e3ebe5;color:#154936;font-weight:600}
+.cover-dialog #cover-options{background:#f5f7f4;border-radius:9px;margin:8px 0 0;padding:12px}
+.cover-dialog #cover-options small{display:block;font-size:12px;line-height:1.65;color:#53695e}
+.cover-dialog #cover-options .cover-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.cover-dialog .cover-controls small{flex:1 1 126px}
+.cover-dialog .cover-controls select{flex:1;min-width:118px;max-width:100%;height:34px;padding:0 8px;border-radius:6px;border:1px solid #ccd9cf;background:white;color:inherit;font:inherit;font-size:14px}
+.cover-dialog .cover-service-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 8px;margin-top:6px;color:#405e51;font-size:12px}
+.cover-dialog .cover-service-row button{font-size:12px;min-height:30px;padding:0 2px}
+.cover-dialog .cover-service-row button:hover{text-decoration:underline}
+.cover-dialog [role=alert]{margin-top:8px}
+@media(max-width:420px){dialog.cover-dialog{padding:12px}.cover-dialog .print-select button{padding-inline:5px}}
+@media(max-height:600px){
+  dialog.cover-dialog{padding:10px 12px}
+  .cover-dialog header{margin-bottom:6px}
+  .cover-dialog:has(#cover-options:not([hidden])) .print-proof{max-width:clamp(136px,calc((100dvh - 346px)*1.85),100%);margin-inline:auto}
+  .cover-dialog p{margin:8px 0 4px;-webkit-line-clamp:1}
+  .cover-dialog #cover-options{margin-top:5px;padding:8px}
+  .cover-dialog footer{margin-top:8px;padding-top:8px}
+}
