@@ -69,12 +69,22 @@ test('side panel edits metadata, summary and quotation while preserving reviews 
   const reopened = (await createFolderRepository(disk.root, target.id).request({})).notes[0];
   assert.equal(reopened.published, '2026.11'); assert.equal(reopened.reviews.length, 2);
   let confirmation='';window.confirm=m=>{confirmation=m;return false;};
-  click('[data-action=delete-content][data-kind=clip]');await new Promise(r=>setTimeout(r,30));
+  // A disk write can finish before the panel has re-rendered and released
+  // its action lock. Wait for the composer to become interactive between clicks.
+  const remove = async selector => {
+    click(selector);
+    await until(() => !document.querySelector('#thought').disabled);
+  };
+  await remove('[data-action=delete-content][data-kind=clip]');
   assert.match(confirmation,/随读记录/);assert.equal((await current()).clips.length,1);
-  window.confirm=()=>true;click('[data-action=delete-content][data-kind=clip]');await until(async()=>!(await current()).clips.length);
+  window.confirm=()=>true;
+  await remove('[data-action=delete-content][data-kind=clip]');
+  assert.equal((await current()).clips.length,0);
   assert.equal((await current()).reviews.length,2);assert.equal(document.querySelector('#thought').value,'尚未保存的写作草稿');
-  click('[data-action=delete-content][data-kind=review]');await until(async()=>(await current()).reviews.length===1);
-  click('[data-action=delete-note]');await until(async()=>!!(await current()).deletedAt);
+  await remove('[data-action=delete-content][data-kind=review]');
+  assert.equal((await current()).reviews.length,1);
+  await remove('[data-action=delete-note]');
+  assert.ok((await current()).deletedAt);
   await until(()=>!document.querySelector('[data-action=delete-note]'));
   assert.equal(storage.get('draft:'+note.id).thought,'尚未保存的写作草稿');
 });
