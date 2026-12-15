@@ -44,6 +44,17 @@ export function aiConfig(input) {
   if (!model || model.length > 200) throw new Error("请填写服务商提供的模型名称。");
   return { baseUrl, model, provider: String(input.provider || url.hostname).slice(0, 100), origin: url.origin + "/*" };
 }
+// Preserve the conclusion and intermediate arguments in long documents. Keep
+// excerpt boundaries explicit so the model never joins unrelated sentences.
+export function sampleBody(text, budget) {
+  if (text.length <= budget) return text;
+  const gap = "\n\n〔中间省略〕\n\n";
+  const length = Math.floor((budget - 4 * gap.length) / 5);
+  return [0, 1, 2, 3, 4].map(i => {
+    const start = Math.floor((text.length - length) * i / 4);
+    return text.slice(start, start + length).replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/g, "");
+  }).join(gap);
+}
 export function coreMaterial(note, captured = null, supplement = "") {
   const records = [
     note.summary && `此前的摘录与要点：\n${note.summary}`,
@@ -61,9 +72,10 @@ export function coreMaterial(note, captured = null, supplement = "") {
   const notePart = records.slice(0, notesLimit) || "（尚无随读记录）";
   const prefix = "【文章可读正文】\n", divider = "\n\n【我的记录：摘录、想法与后来的理解】\n";
   const bodyLimit = MAX_INPUT - prefix.length - divider.length - notePart.length;
-  const bodyPart = body ? body.slice(0, bodyLimit) : images.length ? "（本次仅有图片材料与下方记录，不能当作全文摘要）" : "（未读取正文；只能整理下方记录，不能当作全文摘要）";
+  const bodyPart = body ? sampleBody(body, bodyLimit) : images.length ? "（本次仅有图片材料与下方记录，不能当作全文摘要）" : "（未读取正文；只能整理下方记录，不能当作全文摘要）";
   const limited = captured?.status === "partial" || !!captured?.truncated || body.length > bodyLimit || records.length > notesLimit;
-  const base = body ? `${records ? "网页可读正文 + 随读记录" : "网页可读正文（尚无随读记录）"}${limited ? "（仅部分内容或材料有截断）" : "（请确认正文完整性）"}` : images.length ? "图片材料 + 随读记录，未读取正文" : `仅随读记录，未读取正文${limited ? "（记录有截断）" : ""}`;
+  const origin = captured?.fromSnapshot ? "已存原文" : "网页可读正文";
+  const base = body ? `${origin}${records ? " + 随读记录" : "（尚无随读记录）"}${body.length > bodyLimit ? "（长文分段节选，有截断）" : limited ? "（仅部分内容或材料有截断）" : "（请确认正文完整性）"}` : images.length ? "图片材料 + 随读记录，未读取正文" : `仅随读记录，未读取正文${limited ? "（记录有截断）" : ""}`;
   const scope = base + (images.length ? ` · ${images.length} 张图片／画板` : "") + (captured?.reason ? ` · ${captured.reason}` : "");
   return { text: prefix + bodyPart + divider + notePart, scope, images, sourceUrl: captured?.url || note.sources[0]?.url, purpose: "core" };
 }

@@ -1,5 +1,6 @@
 import { createDraftStore } from './draft-store.js';
-import { canonical } from "./core.js";
+import { canonical, matches } from "./core.js";
+import { savedPageText } from "./learning-capture.js";
 import { youtubeId } from "./youtube.js";
 import { contextForQuery } from "./understanding.js";
 import { renderMarkdown } from "./markdown.js";
@@ -71,24 +72,40 @@ export function createReadingTools({ adapter, getPage, getNotes, settings, getAc
   function resetConversation(preservePreview=false){explanation++;conversation=null;answerState=null;pending=null;requestPending=false;chatError='';savedThrough=0;draftQuote=null;draftImages=[];input.value='';if(!preservePreview)clearThought();renderDraft();renderChat();}
   function pageChanged(){const next=pageKey(getPage());if(next===key)return;key=next;generation++;snapshot=null;loading=false;resetConversation();renderSource();void restorePreview();}
   async function stillCurrent(capturedKey){return key===capturedKey&&pageKey(await adapter.page())===capturedKey;}
-  async function read({ refresh = false } = {}) {
+  async function read({ refresh = false, note = getActive() } = {}) {
     pageChanged();
-    if (!refresh && snapshot?.text) return snapshot;
+    if (!refresh && snapshot?.text && snapshot.boundNoteId === note?.id) return snapshot;
     if (loading) throw new Error("原文正在获取，请稍候。");
     const target = { ...getPage() }, capturedKey = key, seq = ++generation;
+    const boundNote = note?.sources?.length && !note.deletedAt && !note.archived && matches(note, target.url) ? note : null;
     loading = true; renderSource();
     try {
       let result;
       const videoId = youtubeId(target.url);
-      const note = videoId && getNotes().find(n => !n.deletedAt && !n.archived && n.transcripts?.some(t => t.videoId === videoId));
-      const meta = note?.transcripts?.find(t => t.videoId === videoId);
+      const videoNote = videoId && getNotes().find(n => !n.deletedAt && !n.archived && n.transcripts?.some(t => t.videoId === videoId));
+      const meta = videoNote?.transcripts?.find(t => t.videoId === videoId);
       if (meta) {
-        const { snapshot: transcript } = await adapter.cloud({ path: `/api/transcripts?note=${encodeURIComponent(note.id)}&id=${encodeURIComponent(meta.id)}` });
+        const { snapshot: transcript } = await adapter.cloud({ path: `/api/transcripts?note=${encodeURIComponent(videoNote.id)}&id=${encodeURIComponent(meta.id)}` });
         const text = (transcript?.segments || []).map(s => s.text).join("\n");
         result = { url: target.url, title: target.title, text: text.slice(0, 40000), status: text.length > 40000 ? "partial" : "readable", truncated: text.length > 40000, reason: text.length > 40000 ? "使用已保存字幕的前 40,000 字，不包含视频画面。" : "使用已保存的 YouTube 字幕，不包含视频画面。" };
-      } else result = await adapter.capture(target.id, "material");
+      } else {
+        try {
+          result = await adapter.capture(target.id, "material", { noteId: boundNote?.id || null, pageUrl: target.url });
+        } catch (error) {
+          if (/切换/.test(error.message) || !boundNote) throw error;
+          result = { status: "unavailable", url: target.url, text: "", reason: error.message };
+        }
+        if (seq !== generation || canonical(result.url) !== canonical(target.url)) throw new Error("页面已切换，请在当前页面重新获取。");
+        if (boundNote && !result.text?.trim()) {
+          const saved = await savedPageText(boundNote, target.url, adapter.cloud);
+          if (saved) result = { ...saved, url: target.url, images: result.images || [],
+            reason: saved.reason + (result.images?.length ? " 配图来自当前页面。" : ""),
+            retentionWarning: result.retentionWarning };
+        }
+      }
       if (seq !== generation || !await stillCurrent(capturedKey) || canonical(result.url) !== canonical(target.url)) throw new Error("页面已切换，请在当前页面重新获取。");
-      snapshot = { ...result, status: result.text?.trim() || result.images?.length ? result.status || "partial" : "unavailable", text: result.text?.trim() || "", reason: result.reason || "已获取当前可读文字，请检查内容是否完整。" };
+      const reason = [result.reason, result.retained && result.text && "可读正文已保存，后续对话可引用。", result.retentionWarning].filter(Boolean).join(" ");
+      snapshot = { ...result, boundNoteId: boundNote?.id, status: result.text?.trim() || result.images?.length ? result.status || "partial" : "unavailable", text: result.text?.trim() || "", reason: reason || "已获取当前可读文字，请检查内容是否完整。" };
       return snapshot;
     } catch (e) {
       if (seq === generation && await stillCurrent(capturedKey)) snapshot = { text: "", status: "unavailable", reason: e.message, url: target.url };
@@ -120,13 +137,23 @@ export function createReadingTools({ adapter, getPage, getNotes, settings, getAc
       if(seq!==explanation||!await stillCurrent(capturedKey))return;
       if(!conversation?.turns.length){
         $('.understand-status').textContent='正在读取页面…';
-        try{await read({refresh:true});}catch{/* The typed message or attachments remain usable without page extraction. */}
+        try { await read({ refresh: true }); }
+        catch (error) {
+          if (/切换/.test(error.message)) throw error;
+          // Typed messages and attachments remain usable if page access failed.
+        }
         if(seq!==explanation||!await stillCurrent(capturedKey))return;
         const automatic=(snapshot?.images||[]).slice(0,MAX_IMAGES-manualImages.length);
         turn.images=validImages([...manualImages,...automatic]);
-        const scope=snapshot?.status==='readable'?'已获取页面内容':snapshot?.status==='partial'?'已获取部分页面内容':'未获取到页面内容';
-        conversation={page:{...getPage()},title:getPage().title,context:contextForQuery(turn.source||asked,snapshot?.text||'',quote?.context||''),scope,reason:(snapshot?.reason||'仅依据消息回答。')+((snapshot?.images?.length||0)>automatic.length?' 部分页面图片未包含，优先使用你添加的图片。':''),turns:[]};
-      }else turn.images=manualImages;
+        const scope=snapshot?.fromSnapshot?'使用已保存的原文副本':snapshot?.status==='readable'?'已获取页面内容':snapshot?.status==='partial'?'已获取部分页面内容':'未获取到页面内容';
+        conversation={page:{...getPage()},title:getPage().title,pageText:snapshot?.text||'',context:contextForQuery(turn.source||asked,snapshot?.text||'',quote?.context||''),scope,reason:(snapshot?.reason||'仅依据消息回答。')+((snapshot?.images?.length||0)>automatic.length?' 部分页面图片未包含，优先使用你添加的图片。':''),turns:[]};
+      } else {
+        turn.images = manualImages;
+        // Re-select relevant passages for each follow-up from the same frozen page.
+        if (conversation.pageText.length > 10000) {
+          conversation.context = contextForQuery(turn.source || asked, conversation.pageText, quote?.context || '');
+        }
+      }
       const current=conversation,allImages=[...current.turns.flatMap(item=>item.images||[]),...turn.images];
       if(allImages.length>MAX_IMAGES)throw new Error(`本次对话最多 ${MAX_IMAGES} 张图片，请先保存想法，再开始新对话。`);
       validImages(allImages);

@@ -100,7 +100,7 @@ export const adapter = native ? {
   completeQuickQuote: (id, noteId) => send({ type: "QUICK_QUOTE_COMPLETE", id, noteId }),
   dismissQuickQuote: id => send({ type: "QUICK_QUOTE_DISMISS", id }),
   page: async () => { const { id: windowId } = await chrome.windows.getCurrent(); const [tab] = await chrome.tabs.query({ active: true, windowId }); return tab ? { id: tab.id, url: tab.pendingUrl || tab.url || "", title: tab.status === "loading" ? "页面正在加载…" : tab.title || "当前页面", status: tab.status } : { url: "", title: "没有打开的网页" }; },
-  capture: (tabId, mode) => send({ type: "CAPTURE", tabId, mode }),
+  capture: (tabId, mode, { noteId, pageUrl } = {}) => send({ type: "CAPTURE", tabId, mode, noteId, pageUrl }),
   open: async url => {
     const tabs = await chrome.tabs.query({}); const existing = tabs.find(t => t.url === url);
     if (existing) { await chrome.tabs.update(existing.id, { active: true }); await chrome.windows.update(existing.windowId, { focused: true }); }

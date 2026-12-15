@@ -50,7 +50,26 @@ export async function buildMaterials(notes,request){
  }
  return {materials,warnings:[...new Set(warnings)]};
 }
-export function retrieve(materials,question,queries,chat,scope){
+// Decide from the user's question, not the planner: a rewrite may only match the
+// saved summary, or turn a specific question into a generic search phrase.
+function overviewSamples(materials,question){
+ const q=question.trim().replace(/[。！!？?]+$/,'');
+ if(/(?:我|自己)(?:的|当时的)?(?:想法|观点|疑问|摘录|记录|批注|思考)|\bmy (?:thoughts|notes|comments)\b/i.test(q))return [];
+ const overview=/主旨|大意|(?:主要|核心)(?:观点|内容|论点|思路|思想|要点)|(?:讲|说|写|表达)(?:的|了)?(?:是)?(?:什么|啥)/;
+ const request=/(?:总结|概括|概述|提炼|归纳|梳理|解读)(?:一下|下)?(?:这篇)?(?:文章|原文|全文|本文|笔记)?(?:的?(?:内容|要点|观点))?$|\bsummari[sz]e\b|what is this article about/i;
+ if(!overview.test(q)&&!request.test(q))return [];
+ // Both stores return newest first. Skip excerpts and image-only captures.
+ const source=materials.find(m=>m.kind==='original'&&m.snapshotId);
+ if(!source)return [];
+ const body=materials.filter(m=>m.kind==='original'&&m.snapshotId===source.snapshotId);
+ if(body.length<=5)return body;
+ return [0,1,2,3,4].map(i=>body[Math.round((body.length-1)*i/4)]);
+}
+export function retrieve(materials,question,queries,chat,scope=[]){
+ if(scope.length){
+   const allowed=new Set(scope);
+   materials=materials.filter(m=>allowed.has(m.noteId));
+ }
  const tokens=terms([question,...queries].join(' ')), df=new Map(tokens.map(t=>[t,materials.filter(m=>(m.title+' '+m.text).toLowerCase().includes(t)).length]));
  const follow=/继续|刚才|上面|它们|这些|这个|那它|再解释|举例|提纲|总结一下/.test(question);
  const prior=new Set(chat.turns.at(-1)?.used||[]);
@@ -68,7 +87,10 @@ export function retrieve(materials,question,queries,chat,scope){
  const ranked=[];for(let level=0;ranked.length<36;level++){let found=false;for(const group of groups.values())if(group[level]){ranked.push(group[level]);found=true;if(ranked.length===36)break;}if(!found)break;}
  const selected=[],selectedIds=new Set();let size=0,images=0;
  const push=m=>{if(selectedIds.has(m.id)||selected.length>=18||size+m.text.length>22000||(m.kind==='image'&&images>=4))return;selected.push(m);selectedIds.add(m.id);size+=m.text.length;if(m.kind==='image')images++;};
- for(const r of ranked.slice(0,12))push(r.m);
+ // Leave room for representative passages under the same evidence budget.
+ for(const r of ranked.slice(0,8))push(r.m);
+ if(scope.length===1)for(const m of overviewSamples(materials,question))push(m);
+ for(const r of ranked.slice(8,12))push(r.m);
  for(const r of ranked.slice(0,8))for(const offset of [-1,1]){
    const neighbor=materials[r.index+offset];if(neighbor&&neighbor.noteId===r.m.noteId&&neighbor.kind===r.m.kind&&['original','transcript'].includes(neighbor.kind)&&neighbor.snapshotId===r.m.snapshotId)push(neighbor);
  }
