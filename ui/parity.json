@@ -170,7 +170,7 @@
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "manifest.json": {
-      "reference": "6eefc6f897570612c98edd12c811b707e6524b668ada78c19f8a05f0d93ec998",
+      "reference": "a54b71c00eb295eea100895e02b38e8b2bc58345e845d6511c5b7176dd1c61d8",
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "storage.js": {
@@ -234,7 +234,7 @@
     "extension/learning.html": "7d612163d73f4e8659f514e2fbb12aec0e74953637fa637081afaac45dc2ded6",
     "extension/note-tags.js": "5847af5c5f47ba5086903e83c565fecead73c325e8d6c9862e829107d60c73c4",
     "extension/preview.css": "d5d45bc8815d8c2c48e9bc2c211323691b7e7c627915753cdf780d8eb62a3d26",
-    "extension/learning.css": "6e6c9087e85ae19f5d6640c2d2c7229269ef69abbaa49e524fdbee37b98199da",
+    "extension/learning.css": "3ac5ebd8cffff89f0fc507afc020eb405c74f4faaa8dc6aef010a86064852c44",
     "extension/markdown.css": "15b03134f147d771e1208d77d60fe540993e1b0ae0d66710b576b4cbacf958fa",
     "extension/reading-tools.js": "be33b58d5a7eda20d62a76a9c7b0d2e8e0ff281b64dc0ca9204ce2b4fcefc21c",
     "extension/preview.js": "064a53f639265abe5ae204f611f3112ed84ada569df43dd420f482825610ae08",
@@ -258,7 +258,7 @@
     "extension/page-content.js": "600639e20645ca8fbb757cab1553d5da7fd9c9c598ce2549d16d8901784540af",
     "extension/panel.html": "89e58d0f364309fa2d1f819aa4ce08719911b4951adc563f5e8dbd5dc70f4195",
     "extension/learning-ui.js": "0e47502278fc4525f1dba78b96354c2d2374b9519b8c081dc1e0c01506241332",
-    "extension/manifest.json": "039d8f0f8a42825ce362da482aa2e93b4468d574fd07dd06dc65deb576eb97e5",
+    "extension/manifest.json": "32defee46f93615acda606ee1cc14d97b7a13cc8a2ef7a8395c696fd069126d8",
     "extension/stream-request.js": "e320b5fb39fda800ce9df347a6812c7be60af2807baddd3baa57cafd2da2d26a",
     "extension/transcript-service.js": "113edd0679a3d2c1be56200befaebbe9131fdc6ecbe0d840ba0917464aba670d",
     "extension/visual-material.js": "58d54cc2b7b01771c8aaeee8298e13d2facee2d3d010f2a6c099169f9aab53e0",
