@@ -5,7 +5,7 @@ import DeleteRecord from "./delete-record";
 import Markdown, { MarkdownHelp, MarkdownTextarea } from "./markdown";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownToLine, ArrowLeft, ArrowRight, BookOpen, Check, CheckCheck, ChevronDown, CircleHelp, Clock3, MessagesSquare, ExternalLink, FileText, ImagePlus, Inbox, Layers3, Link2, Loader2, MoreHorizontal, Pencil, Plus, RotateCcw, Search, Settings2, Sparkles, Star, Trash2, Video, X, Archive, Headphones } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, ArrowRight, BookOpen, Paperclip, Check, CheckCheck, ChevronDown, MessagesSquare, ExternalLink, FileText, ImagePlus, Link2, Loader2, MoreHorizontal, Pencil, Plus, RotateCcw, Search, Sparkles, Star, Trash2, Video, X, Archive, Headphones } from "lucide-react";
 import Sidebar, { DeskHeader, MobileNavigation } from "./sidebar";
 import { StoredShelf } from "./library-shelf";
 import LibraryHome, { type RecordReturn } from "./library-home";
@@ -18,6 +18,9 @@ import ReviewHistory from "./review-history";
 import ReadingQueue from "./reading-queue";
 import { ReflectionForm } from "./reflection-form";
 import "./library.css";
+import NoteCover from "./note-cover";
+import { rememberPassage } from "./reading-bookmark";
+import "./reading-spread.css";
 import { linkKey } from "@/lib/links";
 import { queueDuplicates } from "@/extension/queue-links.js";
 import { blankFields, noteSchema, fieldsSchema, imageSchema, metadataSchema, kinds, titleOf, toMarkdown, type Fields, type Kind, type Note } from "./model";
@@ -43,7 +46,7 @@ function belongsToView(note: Note, view: View) {
 
 function setLibraryLocation(view: View, tag = "", noteId?: string) {
   const url = new URL(window.location.href);
-  for (const key of ["view", "tag", "note", "write", "manage", "new"]) url.searchParams.delete(key);
+  for (const key of ["view", "tag", "note", "write", "manage", "new", "stars"]) url.searchParams.delete(key);
   if (view !== "all") url.searchParams.set("view", view);
   if (tag) url.searchParams.set("tag", tag);
   if (noteId) url.searchParams.set("note", noteId);
@@ -63,7 +66,7 @@ function download(name: string, content: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-export default function Notebook() {
+export default function Notebook({ reconcileOnOpen = true }: { reconcileOnOpen?: boolean } = {}) {
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -73,6 +76,7 @@ export default function Notebook() {
   const [tag, setTag] = useState("");
   const [kind, setKind] = useState("");
   const [selection, setSelection] = useState<string | null>(null);
+  const [passage, setPassage] = useState<{noteId: string; clipId?: string; sequence?: string[]} | null>(null);
   const [mobileDetail, setMobileDetail] = useState(false);
   const [editor, setEditor] = useState<EditorState>(null);
   const [dataDialog, setDataDialog] = useState(false);
@@ -84,17 +88,18 @@ export default function Notebook() {
   const [starOnly, setStarOnly] = useState(false);
   const [writeNote, setWriteNote] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const recordReturnRef = useRef<RecordReturn | null>(null);
+  const [returnTo, setReturnTo] = useState<RecordReturn | null>(null);
   const refresh = useCallback(async () => {
-    try { let data = await api(); if (queueDuplicates(data.notes).length) data = await api({ action: "reconcile_queue" }, "POST"); setTagState(data.tagState); setNotes(current => data.notes.map(note => current.find(n => n.id === note.id && n.revision > note.revision) || note)); setError(""); }
+    try { let data = await api(); if (reconcileOnOpen && queueDuplicates(data.notes).length) data = await api({ action: "reconcile_queue" }, "POST"); setTagState(data.tagState); setNotes(current => data.notes.map(note => current.find(n => n.id === note.id && n.revision > note.revision) || note)); setError(""); }
     catch (e) { setError((e as Error).message); }
     finally { setLoading(false); }
-  }, []);
+  }, [reconcileOnOpen]);
   useEffect(() => { refresh(); }, [refresh]);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (['all','inbox','archive','trash'].includes(params.get('view')||'')) setView(params.get('view') as View);
     if (params.get('tag')) { setView('all'); setTag(params.get('tag')!); }
+    if (params.get("stars") === "1") setStarOnly(true);
     if (params.has('new')) setEditor({});
     if (params.get('manage')==='tags') setTagManager(true);
     if (params.get('manage')==='data') setDataDialog(true);
@@ -149,8 +154,8 @@ export default function Notebook() {
   }, [detailId]);
   function switchView(next: View) {
     // A selected destination stays selected, including its current search and filters.
-    if (next === view && !tag && !mobileDetail) return;
-    recordReturnRef.current = null;
+    if (next === view && !tag && !mobileDetail && !starOnly) return;
+    setReturnTo(null);
     setView(next); setQuery(""); setTag(""); setKind(""); setSelection(null);
     setMobileDetail(false); setReadingFilter("all"); setStarOnly(false); setWriteNote(null);
     setLibraryLocation(next);
@@ -175,14 +180,23 @@ export default function Notebook() {
     const sameScope = view === "all" && tagKey(tag) === tagKey(value);
     setTagManager(false);
     if (sameScope && !mobileDetail) return;
-    recordReturnRef.current = null;
+    setReturnTo(null);
     if (!sameScope) {
       setQuery(""); setKind(""); setReadingFilter("all"); setStarOnly(false);
     }
     setView("all"); setTag(value); setSelection(null); setWriteNote(null); setMobileDetail(false);
     setLibraryLocation("all", value);
   }
-  function openNote(note: Note) {
+  function openStars() {
+    if (view === "all" && starOnly && !tag && !mobileDetail) return;
+    setReturnTo(null);
+    setView("all"); setTag(""); setKind(""); setQuery(""); setSelection(null); setWriteNote(null);
+    setMobileDetail(false); setReadingFilter("all"); setStarOnly(true);
+    setLibraryLocation("all");
+  }
+  function openNote(note: Note, clipId?: string, sequence?: string[]) {
+    setPassage({noteId: note.id, clipId, sequence});
+    window.scrollTo(0, 0);
     setSelection(note.id); setMobileDetail(true);
     setLibraryLocation(view, tag, note.id);
   }
@@ -205,7 +219,7 @@ export default function Notebook() {
         catch (e) { if ((e as { status?: number }).status !== 409 || attempt === 2) throw e; }
       }
       if (!started) throw new Error("暂时无法开始阅读，链接仍保留在待阅读中。");
-      recordReturnRef.current = null;
+      setReturnTo(null);
       upsert(started); await refresh(); setView("all"); setReadingFilter("all"); setStarOnly(false); setSelection(started.id); setQuery(""); setTag(""); setKind(""); setMobileDetail(true);
       setLibraryLocation("all", "", started.id);
       if (popup) popup.location.href = note.sources[0].url;
@@ -247,34 +261,49 @@ export default function Notebook() {
     upsert(note); void refresh(); setEditor(null); setToast("笔记已保存");
     if (editor?.fromShelf) return;
     if (!editor?.note && tag && view === "all" && note.status !== "inbox") {
-      recordReturnRef.current = null;
+      setReturnTo(null);
       openNote(note);
       return;
     }
     if (editor?.note?.id === selection && view === "all" && mobileDetail && note.status !== "inbox") return;
-    recordReturnRef.current = null;
+    setReturnTo(null);
     setView(note.status === "inbox" ? "inbox" : "all"); setReadingFilter("all"); setStarOnly(false);
     setQuery(""); setTag(""); setKind(""); setSelection(note.id); setMobileDetail(true);
     setLibraryLocation(note.status === "inbox" ? "inbox" : "all", "", note.status === "inbox" ? undefined : note.id);
   }
-  const sidebar = <Sidebar notes={notes} tags={tags} view={view} tag={tag} onNavigate={switchView} onTag={filterTag}
+  const sidebar = <Sidebar stars={starOnly} onStars={openStars} notes={notes} tags={tags} view={view} tag={tag} onNavigate={switchView} onTag={filterTag}
     onTags={() => setTagManager(true)} onData={() => setDataDialog(true)}/>;
   const detail = mobileDetail && view !== "inbox" ? selected : undefined;
-  return <div className="app-shell library-desk-shell">
+  const sequence = useMemo(() => {
+    if (!detail || view !== "all") return;
+    if (passage?.noteId === detail.id && passage.sequence) return passage.sequence;
+    return filtered.filter(n => n.status === detail.status).map(n => n.id);
+  }, [detail, view, passage, filtered]);
+  const position = detail && sequence ? sequence.indexOf(detail.id) : -1;
+  const nextId = position >= 0 ? sequence?.[position + 1] : undefined;
+  const next = nextId && filtered.find(n => n.id === nextId);
+  return <div className={detail ? "app-shell library-desk-shell reading-layout" : "app-shell library-desk-shell"}>
     {sidebar}
     <main className="workspace library-workspace">
       {error && <div className="error-banner" role="alert"><span>{error}</span><button onClick={refresh}>刷新列表</button><button className="icon-button" aria-label="关闭提示" onClick={() => setError("")}><X size={16}/></button></div>}
       {loading ? <div className="loading"><Loader2 className="spin" size={24}/><p>正在打开笔记…</p></div> : detail ? <>
         <div className="desk-note-top"><MobileNavigation>{sidebar}</MobileNavigation>
+          <button className="reader-brand" onClick={backToList} aria-label="Clips 返回笔记库"><Paperclip size={20} strokeWidth={2.5}/>Clips</button>
           <button className="text-button desk-back" aria-label="返回列表" onClick={backToList}><ArrowLeft size={15}/><span>{tag ? `# ${tag}` : viewNames[view]}</span></button>
+          <ReadingLocation key={detail.id} title={titleOf(detail)}/>
           <button className="icon-button" aria-label="刷新笔记" onClick={refresh}><RotateCcw size={15}/></button>
         </div>
-        <div className="library-note-detail"><NoteDetail key={detail.id} note={detail} onUpdate={upsert} onStart={() => void startReading(detail)}
+        <div className="library-note-detail"><NoteDetail key={detail.id} note={detail} initialClipId={passage?.noteId === detail.id ? passage.clipId : undefined} onUpdate={upsert} onStart={() => void startReading(detail)}
           busy={busy} initialWrite={writeNote === detail.id} onEdit={() => setEditor({ note: detail })} onAction={action => act(detail, action)}
-          onReview={(text, days, id) => saveReview(detail, text, days, id)} onTag={filterTag}/></div>
-      </> : view === "all" ? <LibraryHome navigation={sidebar} onRefresh={refresh}
+          onReview={(text, days, id) => saveReview(detail, text, days, id)} onTag={filterTag}/>
+          {!detail.archived && !detail.deletedAt && <footer className="passage-footer">
+            <a href={pageURL("/learn?scope=" + detail.id)} className="secondary compact" target="_blank" rel="noopener noreferrer"><MessagesSquare size={15}/>问这篇</a>
+            {next && <button type="button" className="text-button" onClick={() => openNote(next, undefined, sequence)} title={titleOf(next)}>下一篇<ArrowRight size={15}/></button>}
+          </footer>}
+        </div>
+      </> : view === "all" ? <LibraryHome busy={busy} onStar={n => act(n, "star")} navigation={sidebar} onRefresh={refresh}
         onEdit={note => setEditor({ note, fromShelf: true })} onDeleteNote={n => act(n, "trash")} notes={filtered}
-        recordNotes={scopedNotes} recordReturnRef={recordReturnRef} library={library} query={query} onQuery={setQuery} kind={kind}
+        recordNotes={scopedNotes} returnTo={returnTo} onReturnChange={setReturnTo} library={library} query={query} onQuery={setQuery} kind={kind}
         onKind={setKind} tag={tag} status={readingFilter} onStatus={setReadingFilter} starred={starOnly} onStarred={() => setStarOnly(v => !v)}
         onOpen={openNote} onUpdate={upsert} onCreate={() => setEditor({})} searchRef={searchRef}/> :
         <section className="library-desk desk-page">
@@ -302,29 +331,67 @@ export default function Notebook() {
   </div>;
 }
 
-function NoteDetail({ note, onUpdate, onStart, busy, initialWrite, onEdit, onAction, onReview, onTag }: { note: Note; onUpdate: (note: Note) => void; onStart: () => void; busy: boolean; initialWrite: boolean; onEdit: () => void; onAction: (action: string) => void; onReview: (text: string, days: number, reviewId: string) => Promise<Note>; onTag: (tag: string) => void }) {
+function ReadingLocation({ title }: { title: string }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [pastTitle, setPastTitle] = useState(false);
+  useEffect(() => {
+    const heading = ref.current?.closest("main")?.querySelector(".note-title");
+    if (!heading || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setPastTitle(entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0));
+    }, { rootMargin: "-58px 0px 0px" });
+    observer.observe(heading);
+    return () => observer.disconnect();
+  }, []);
+  return <button ref={ref} type="button" className="reading-location" hidden={!pastTitle}
+    title={title} aria-label="返回笔记顶部" onClick={() => window.scrollTo(0, 0)}>{pastTitle && title}</button>;
+}
+
+function NoteDetail({ note, initialClipId, onUpdate, onStart, busy, initialWrite, onEdit, onAction, onReview, onTag }: { note: Note; initialClipId?: string; onUpdate: (note: Note) => void; onStart: () => void; busy: boolean; initialWrite: boolean; onEdit: () => void; onAction: (action: string) => void; onReview: (text: string, days: number, reviewId: string) => Promise<Note>; onTag: (tag: string) => void }) {
   const [lightbox, setLightbox] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<{ snapshotId: string; from?: number; to?: number } | null>(null);
   const [writeRequested, setWriteRequested] = useState(initialWrite);
-  const [reader, setReader] = useState<{ url?: string; snapshotId?: string; blockId?: string } | null>(null);
+  const [reader, setReader] = useState<{ url?: string; snapshotId?: string; blockId?: string; clipId?: string } | null>(null);
+  const hasExcerpts = note.clips.length > 0 || !!(note.thought || note.summary);
+  const [focused, setFocused] = useState(initialClipId);
+  const [hasTimelineDraft, setHasTimelineDraft] = useState(false);
+  const [timelineVersion, setTimelineVersion] = useState(0);
+  function closeReader() {
+    setReader(null);
+    // The two editors share a draft key. Restore any unfinished margin edit.
+    if (!hasTimelineDraft) setTimelineVersion(v => v + 1);
+    if (focused) requestAnimationFrame(() => {
+      const row = document.querySelector<HTMLElement>(".passage-log [data-focused=true]");
+      if (!row) return;
+      const rect = row.getBoundingClientRect();
+      if (rect.top < 65 || rect.top > innerHeight - 90) row.scrollIntoView({block: "center"});
+    });
+  }
+  const focusClip = useCallback((id: string) => {
+    setFocused(id);
+    rememberPassage(note.id, id);
+  }, [note.id]);
   const Icon = icons[note.kind];
-  return <article className="note-detail"><div className="detail-toolbar"><span className="detail-kind"><Icon size={15}/>{kinds[note.kind]}<span>·</span>记录于 {longDate(note.createdAt)}</span><div className="detail-actions">{note.status === "read" && !note.deletedAt && !note.archived && <button className="text-button add-understanding" onClick={() => { setWriteRequested(true); document.getElementById(`reflection-section-${note.id}`)?.scrollIntoView({ behavior: "auto", block: "start" }); }}><Plus size={14}/>补充理解</button>}{note.deletedAt ? <button className="secondary compact" disabled={busy} onClick={() => onAction("restore")}><RotateCcw size={15}/>恢复</button> : <><button className={`icon-button ${note.starred ? "star-filled" : ""}`} disabled={busy} onClick={() => onAction("star")} aria-label={note.starred ? "取消星标" : "添加星标"}><Star size={18}/></button><button className="icon-button" onClick={onEdit} aria-label="编辑基础信息" title="编辑基础信息" disabled={note.archived}><Pencil size={17}/></button><details className="more-menu"><summary className="icon-button" aria-label="更多操作"><MoreHorizontal size={20}/></summary><div><button disabled={busy || note.archived} onClick={() => onAction(note.status === "read" ? "continue_reading" : "read")}><CheckCheck size={15}/>{note.status !== "read" ? "标记读完" : "继续阅读"}</button><button disabled={busy} onClick={() => onAction("archive")}><Archive size={15}/>{note.archived ? "取消归档" : "归档笔记"}</button><button className="danger" disabled={busy} onClick={() => onAction("trash")}><Trash2 size={15}/>删除笔记</button></div></details></>}</div></div>
+  return <article className="note-detail"><div className="detail-toolbar"><span className="detail-kind"><span className="mini-book"><NoteCover id={note.id} mini/></span><Icon size={15}/>{kinds[note.kind]}<span>·</span>记录于 {longDate(note.createdAt)}</span><div className="detail-actions">{note.status === "read" && !note.deletedAt && !note.archived && <button className="text-button add-understanding" onClick={() => { setWriteRequested(true); document.getElementById(`reflection-section-${note.id}`)?.scrollIntoView({ behavior: "auto", block: "start" }); }}><Plus size={14}/>补充理解</button>}{note.deletedAt ? <button className="secondary compact" disabled={busy} onClick={() => onAction("restore")}><RotateCcw size={15}/>恢复</button> : <><button className={`icon-button ${note.starred ? "star-filled" : ""}`} disabled={busy} onClick={() => onAction("star")} aria-label={note.starred ? "取消星标" : "添加星标"}><Star size={18}/></button><button className="icon-button" onClick={onEdit} aria-label="编辑基础信息" title="编辑基础信息" disabled={note.archived}><Pencil size={17}/></button><details className="more-menu"><summary className="icon-button" aria-label="更多操作"><MoreHorizontal size={20}/></summary><div><button disabled={busy || note.archived} onClick={() => onAction(note.status === "read" ? "continue_reading" : "read")}><CheckCheck size={15}/>{note.status !== "read" ? "标记读完" : "继续阅读"}</button><button disabled={busy} onClick={() => onAction("archive")}><Archive size={15}/>{note.archived ? "取消归档" : "归档笔记"}</button><button className="danger" disabled={busy} onClick={() => onAction("trash")}><Trash2 size={15}/>删除笔记</button></div></details></>}</div></div>
     <div className="detail-content"><h2 className="note-title">{titleOf(note)}</h2><div className="note-metadata"><div className="detail-tags">{note.status === "reading" && <span className="pill reading-pill">正在读</span>}{note.status === "inbox" && <span className="pill inbox-pill">待阅读</span>}{note.status === "read" && <span className="pill read-pill">已读完</span>}{note.tags.map(t => <button className="tag" onClick={() => onTag(t)} key={t}># {t}</button>)}</div>
       {note.published ? <p className="publication-stamp">发布于 {formatPublicationMonth(note.published) || note.published}</p> : !note.deletedAt && !note.archived && <button className="text-button publication-stamp" onClick={onEdit}>补充发布时间</button>}</div>
-      {note.sources.length > 0 && <section className="note-sources" aria-label="来源"><div className="source-heading"><h3>来源</h3><button className="text-button" onClick={() => setReader({})}><BookOpen size={14}/>阅读原文副本</button></div><div className="source-list">{note.sources.map((s, i) => <a key={i} href={s.url} title={s.url} target="_blank" rel="noopener noreferrer"><Link2 size={15}/><span>{s.label || domain(s.url)}<small>{s.url}</small></span><ExternalLink size={13}/></a>)}</div></section>}
+      {note.sources.length > 0 && <section className="note-sources" aria-label="来源"><button className="text-button" onClick={() => setReader({clipId: focused})}><BookOpen size={14}/>阅读原文副本</button><div className="source-list">{note.sources.map((s, i) => <a key={i} href={s.url} title={s.url} target="_blank" rel="noopener noreferrer"><Link2 size={15}/><span>{s.label || domain(s.url)}<small>{s.url}</small></span><ExternalLink size={13}/></a>)}</div></section>}
       {note.status === "inbox" && !note.deletedAt && !note.archived && <button className="primary" disabled={busy || !note.sources.length} onClick={onStart}>开始阅读<ArrowRight size={15}/></button>}
 
       {note.learningOrigin && <section className="detail-section"><header><h3>对话来源</h3><a href={pageURL('/learn?chat='+note.learningOrigin.chatId)}>返回对话 ↗</a></header><p>{note.learningOrigin.questions.join('；')}</p><details><summary>{note.learningOrigin.materials.length} 段参考材料</summary>{note.learningOrigin.materials.map(m=><article key={m.id} style={{borderBottom:'1px solid #dfe3dc',padding:'16px 0'}}><a href={pageURL('/?note='+m.noteId)}>[{m.number}] {m.title} ↗</a><p style={{fontSize:12,color:'#727971'}}>{m.coverage}</p><Markdown>{m.text}</Markdown>{m.imageKey&&<MediaImage src={imageUrl(m.imageKey)} alt={m.title} style={{maxWidth:'100%',maxHeight:300,objectFit:'contain'}}/>}</article>)}</details></section>}
-      <CoreSummarySection note={note} onUpdate={onUpdate} onPreview={key => setLightbox(imageUrl(key))}/>
+      {hasExcerpts && note.coreSummary ? <details className="summary-fold">
+        <summary>核心摘要<ChevronDown size={14}/></summary>
+        <CoreSummarySection note={note} onUpdate={onUpdate} onPreview={key => setLightbox(imageUrl(key))}/>
+      </details> : <CoreSummarySection note={note} onUpdate={onUpdate} onPreview={key => setLightbox(imageUrl(key))}/>}
       {!!note.transcripts?.length && <section className="saved-transcripts" aria-label="已保存的视频字幕"><h3>视频字幕</h3>{note.transcripts.filter((t, i, all) => all.findIndex(other => other.videoId === t.videoId) === i).map(t => <button key={t.id} onClick={() => setTranscript({ snapshotId: t.id })}><span>{t.title || "YouTube 视频"}</span><small>{t.language} · 查看字幕 ↗</small></button>)}</section>}
-      <ReadingTimeline note={note} onUpdate={onUpdate} onPreview={key => setLightbox(imageUrl(key))} onAnchor={clip => { if (clip.transcriptAnchor) { setTranscript(clip.transcriptAnchor); return; } if (clip.anchor) setReader({ url: clip.sourceUrl, snapshotId: clip.anchor.snapshotId, blockId: clip.anchor.blockId }); }}/>
+      <ReadingTimeline key={timelineVersion} note={note} onDraftChange={setHasTimelineDraft} initialClipId={timelineVersion ? undefined : initialClipId} focused={focused} onFocusClip={focusClip} onUpdate={onUpdate} onPreview={key => setLightbox(imageUrl(key))} onAnchor={clip => { focusClip(clip.id); if (clip.transcriptAnchor) { setTranscript(clip.transcriptAnchor); return; } if (clip.anchor) setReader({ clipId: clip.id, url: clip.sourceUrl, snapshotId: clip.anchor.snapshotId, blockId: clip.anchor.blockId }); }}/>
       {note.aiSummaries.length > 0 && <details className="ai-reading-history"><summary>阅读时的 AI 辅助记录 · {note.aiSummaries.length}</summary><section className="ai-section">{note.aiSummaries.map(a => <details key={a.id}><summary>{a.scope} · {a.provider}<small>{fmt(a.createdAt)}</small></summary><Markdown className="prose">{a.text}</Markdown><DeleteRecord note={note} kind="ai" id={a.id} onUpdate={onUpdate}/><a href={a.sourceUrl} target="_blank" rel="noopener noreferrer">查看来源 ↗</a></details>)}</section></details>}
       {note.status !== "read" && !note.deletedAt && <button className="secondary read-done" disabled={busy} onClick={() => onAction("read")}><CheckCheck size={17}/>标记读完</button>}
       <ReviewHistory note={note} onUpdate={onUpdate}/>
       {note.status === "read" && !note.deletedAt && !note.archived && <section id={`reflection-section-${note.id}`} className="inline-reflection"><ReflectionForm key={note.id} note={note} busy={busy} onSave={onReview} requested={writeRequested} onClose={() => setWriteRequested(false)}/></section>}
     </div>
     {transcript && <TranscriptReader key={transcript.snapshotId + ":" + transcript.from} note={note} onUpdate={onUpdate} {...transcript} onClose={() => setTranscript(null)}/>}
-    {reader && <SourceReader note={note} initialUrl={reader.url} initialSnapshotId={reader.snapshotId} initialBlockId={reader.blockId} onClose={() => setReader(null)} onUpdate={onUpdate}/>}
+    {reader && <SourceReader note={note} initialUrl={reader.url} initialSnapshotId={reader.snapshotId} initialBlockId={reader.blockId} initialClipId={reader.clipId} hasTimelineDraft={hasTimelineDraft} onFocusClip={focusClip} onClose={closeReader} onUpdate={onUpdate}/>}
     {lightbox && <Modal title="图片预览" onClose={() => setLightbox(null)} className="lightbox"><MediaImage src={lightbox} alt="笔记中的图片"/></Modal>}
   </article>;
 }

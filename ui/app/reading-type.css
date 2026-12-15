@@ -1,0 +1,13 @@
+.reading-type { position: relative; color: var(--muted); }
+.reading-type > summary { list-style: none; cursor: pointer; }
+.reading-type > summary::-webkit-details-marker { display: none; }
+.reading-type > div {
+  position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; padding: 10px;
+  width: 174px; display: grid; gap: 8px; box-shadow: 0 6px 24px #142f2214;
+  background: white; border: 1px solid #dfe7e0; border-radius: 10px; font: 13px/1.5 var(--body);
+}
+.reading-type > div > div { display: flex; gap: 4px; align-items: center; }
+.reading-type > div button { display: grid; place-items: center; flex: 1; min-height: 32px; border-radius: 5px; }
+.reading-type > div button:hover, .reading-type > div [aria-pressed=true] { color: #214f41; background: #e6efe9; }
+.reading-type > div button:disabled { opacity: .4; }
+.reading-type output { min-width: 48px; text-align: center; }

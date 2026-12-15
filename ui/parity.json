@@ -41,22 +41,17 @@
     "lib/transcript-model.ts",
     "app/delete-record.tsx",
     "app/desk-shell.css",
-    "app/learn/workspace.tsx"
+    "app/learn/workspace.tsx",
+    "app/cover-art.ts",
+    "app/note-cover.tsx",
+    "app/reading-bookmark.ts",
+    "app/reading-shelf.css",
+    "app/reading-spread.css",
+    "app/reading-type.css",
+    "app/reading-type.tsx",
+    "app/source-annotations.ts"
   ],
-  "uiVariants": {
-    "app/library-home.tsx": {
-      "reference": "ab7ce350c41d77ee1795596cc250552575167ccd4b1f83a8d04a6dea6d87646a",
-      "reason": "Public release uses the new note creation label."
-    },
-    "app/notebook.tsx": {
-      "reference": "304523f92bbebbc35aea2d0fb2585edfe4ad8a28327b29bb3ddcd9db072363ff",
-      "reason": "Public release preselects a removable tag when creating a note from that tag and returns to that scope."
-    },
-    "app/sidebar.tsx": {
-      "reference": "715893f037bfb94e330861b95c7cae7517d5820c8b8f32e2fdd94db825676ec5",
-      "reason": "Public release uses the new note creation label."
-    }
-  },
+  "uiVariants": {},
   "shared": [
     "ai-stream.js",
     "content-edit.js",
@@ -118,7 +113,10 @@
     "agent.html",
     "record-actions.js",
     "summary-pipeline.js",
-    "desk-theme.css"
+    "desk-theme.css",
+    "panel.html",
+    "learning-ui.js",
+    "cover-art.js"
   ],
   "variants": {
     "learning-local.js": {
@@ -154,7 +152,7 @@
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "panel.js": {
-      "reference": "c89d8438b8035915d5b9fb0b3a2f5ca21591405d9481d2c0d83b918cddec8c9f",
+      "reference": "f9b9df3796e9cd45670252d1cdd455665d535f06b57a666b8cd20421ea2fc28e",
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "storage-target.js": {
@@ -166,20 +164,12 @@
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "manifest.json": {
-      "reference": "d1d8dc1b65a1a4010114d931f7085acf2b2f677f499c21157579d02ca6f642a7",
+      "reference": "75323cf18122875c533f2606224b06061fe166e4145926182cf1ed1e259cbae2",
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "storage.js": {
       "reference": "4209aa95cce248408b8f4951b85bb9ff1fc5c2e6064c3ba233b4614b2901851d",
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
-    },
-    "panel.html": {
-      "reference": "c48ac1ac7b2832c44dba32a457fff3806e51560145f0045ad3cef99dafa1c37e",
-      "reason": "The public release reads the version shown in the panel from its own manifest."
-    },
-    "learning-ui.js": {
-      "reference": "0fc27467bc59189e15badc455811d9e9cd9609cd7567fd2e9f285087eb027071",
-      "reason": "Public release uses the new note creation label in the chat header."
     }
   },
   "public": {
@@ -187,29 +177,29 @@
     "ui/app/core-summary.tsx": "119550e9de1fa271d7a99d927d94faed6b021e0d16db7f0c73a727e0fba19245",
     "ui/app/globals.css": "1077550e87a84724d768a37f929c363e8352a71bf626f96327ffa31e466d6216",
     "ui/app/library-home.css": "50b7bf6adf0fd593ee439a5042283cd1e429dc4bc41fef97bab560e954c08d42",
-    "ui/app/library-home.tsx": "ce6a05876c3fcf507ffb2e09f9b35e2042ca881f4701b8fc343b92910b5faa44",
+    "ui/app/library-home.tsx": "4a3d78956fd2df8f1a19e2b46dba9700c668061e25c5e080912cbb32221b1611",
     "ui/app/library-records.ts": "6ef465c40c041d8302edce32050e3f6456a89c248b45290000286e914db7f6ba",
     "ui/app/library.css": "14c0bd1937984bdb61698d1dbc63b9504da8c3175e948f6f0fa734a51c0d89e1",
     "ui/app/markdown.tsx": "93e69f9f5dc8bed2637fbfbb589ebd876d51fce3ba2f43b4c0241a8928c74aca",
     "ui/app/model.ts": "2283b68dd26edc30f2c72f106e21315e480f88c6fa7b58a1fc5521f016415596",
     "ui/app/note-content.css": "638fd991978a4f814f0f19d2571fba9d3aff16e7a1d017bc15b45b833ecf78e1",
-    "ui/app/notebook.tsx": "76a0ca7b7113629421953e88ff2578436e51db2c07c13d8854be113629b9ddfd",
+    "ui/app/notebook.tsx": "57c6bb5c94fd5f68fb85778724f5f26aa11afe33654dde4a401566af2fbce965",
     "ui/app/queue-titles.ts": "3e35aea809045ca1b4837de4faaac17c3a89d1b7fab87f8551b0eabc8aa5ad80",
     "ui/app/reading-queue.css": "c9fc066a9babc9642273ea9bcfed501dc0d315ffab9a57e54b69aeeba89fc4d0",
     "ui/app/reading-queue.tsx": "88e5b7ab08f978bc0562c7220a19309364f0f8b2e605ae4059cdde3567a47af2",
-    "ui/app/reading-timeline.tsx": "c61b87336bc40085bf944037b41b7217b3c5ab21d8ca6b638021624f5fa0c8b5",
+    "ui/app/reading-timeline.tsx": "2773b9d301661141033c9e5780b6f06881cdfad8b821a415860af44542e9241c",
     "ui/app/reflection-form.tsx": "16315203141ee057fbf19035cd274ddbc78756db31bf3117aee5752605bfe549",
     "ui/app/review-history.tsx": "a61b04a94ea8b18d393c1c4adea57db257d949bfbf76bb3e86a97b1fcac278f4",
-    "ui/app/sidebar.tsx": "4f3e3aefd9113617cec3f0bb87a3fc07e7263d76a37347d16457dd117158b3ca",
-    "ui/app/source-reader.css": "5899c12c14aef6b48df8e120c7dbf43e827dfdc2377ddd8c231d6eddeead7dbe",
-    "ui/app/source-reader.tsx": "7f13f0ee450106292af3f5bd1be4c6908febdc3ca90d5c642390dd6eaf38d42b",
+    "ui/app/sidebar.tsx": "bc18f90efee7875b2104b8c6aea4ab299e6731075376ad6b7286aa89e3652527",
+    "ui/app/source-reader.css": "fa309225524b4bb95b43623f5305a49862269787cc662983dad1dd230a41d470",
+    "ui/app/source-reader.tsx": "04400cf86818282907044d97db800ad50016d189a7b4b3a64c25697ea4f34fe0",
     "ui/app/tag-manager.css": "990e85af1195aa40153c90fcdd2fb6385b5973f6bf7d1837d1848b04261e24ef",
     "ui/app/tag-manager.tsx": "01fbdc3f6f23f32cf51a669fc442f4e140942e86a4d4f57f2df95601c72c1213",
     "ui/app/tag-model.ts": "7562fc82964330e6a0fb3c28bf0a51b238d36d8abc13fe5096b51392f68cac69",
     "ui/app/tag-picker.css": "fb56423fe25c7c639a0d6c5710d32aa6424d5b937b349f664ed3581674cb17bd",
     "ui/app/tag-picker.tsx": "288acc0f0792180f28454860c6f72152811427c735d7b0e4dc814d7329aa4f59",
-    "ui/app/transcript-reader.css": "b1d83c49ef756fac3deeb686e488bb83843c630678d2203002de459f59e90a09",
-    "ui/app/transcript-reader.tsx": "47a006702d7a0426e66ff7a8a0b510ba374f5b08ab763dbe682ccef9cbff033c",
+    "ui/app/transcript-reader.css": "62717df7cb3edae176f19ed6d89a295cd22f069386ddd22facdf7298f72c5523",
+    "ui/app/transcript-reader.tsx": "9515b1bb38fd8be8336e91ede9475b3bcefae11a25593bb4529ca9f812fe6fe9",
     "ui/lib/links.ts": "3e58887544a991af0bb77e9554d1931db3b8b0c1b9185f6c1c50c958f63fb15f",
     "ui/lib/reader/import.ts": "0ab671dc8e80140c39a0c8e19108a5581cb936251913c11e82b5877c0e7a8682",
     "ui/lib/reader/model.ts": "d3b9355d4b9a030093cf394a499f04861e9f828c1552529b13a3a20159cd6d24",
@@ -219,7 +209,7 @@
     "extension/learning-local.js": "4bbbde68096983221211976709da6779a40106bfcdc08125d5cf53c31edcda3f",
     "extension/quote-translation.js": "b768cf244c8db51072f6d3a6a0c00219eb50d35937973aafde9ed5bf2b1c465e",
     "extension/content-edit.js": "77d015316b8739e845d45e7cf6247f8a49686272667d9c9f55e23e754f865c97",
-    "extension/library-platform.js": "5062fedd38c70f6ee6d73ba9f72fa79b1cfb4e1adf2685f093aee875613f7375",
+    "extension/library-platform.js": "13dd485840693f0663f2c1fb3d21dedc75faaa9d161f28e45c4323671d668e45",
     "extension/preview.html": "3fe8e2063168fe5535b47c0262c151ad07d03150ec5e1d985d748a55494f32c6",
     "extension/adapter.js": "928fce33dece2d2407aeaee7fc147e45cb00308be445e0c50f5afa999709a01a",
     "extension/quote-context.js": "43a7482cf724f1f8c884cafeb428c86b2293b9a8c8740134b8286fb64479b3d7",
@@ -240,7 +230,7 @@
     "extension/preview.css": "d5d45bc8815d8c2c48e9bc2c211323691b7e7c627915753cdf780d8eb62a3d26",
     "extension/learning.css": "657d0aefdfd4fd098ca12efb829ddf2cad35955253607d4f5f6d0b68d2ce98e4",
     "extension/markdown.css": "15b03134f147d771e1208d77d60fe540993e1b0ae0d66710b576b4cbacf958fa",
-    "extension/reading-tools.js": "44e127744369f29be8f0b7be691d91bff2134018359e072b6d01baca7b2c0ad2",
+    "extension/reading-tools.js": "be33b58d5a7eda20d62a76a9c7b0d2e8e0ff281b64dc0ca9204ce2b4fcefc21c",
     "extension/preview.js": "064a53f639265abe5ae204f611f3112ed84ada569df43dd420f482825610ae08",
     "extension/youtube-content.js": "d4bb4604782d8649766c40ece4cb7d9076ecf511cd63d64933bce2b8ad4eb646",
     "extension/library.html": "634f8434e27ac458844f2ec8921ad975e9a3e8306caa270097e43b0024cc02c6",
@@ -249,20 +239,20 @@
     "extension/youtube.js": "ae7aadb7844d5c02a28f42c86914621a78a33fdb6f9cfc5a3ad7ad732bb84084",
     "extension/record-editor.js": "ea7c21e8f8aa9d33255549aa3010b1e6ec891e58045e7508a882ba33fbb3de6e",
     "extension/save-context.js": "a1495dce554e2ba77016f7c7c995a1ca0ade0292a08cadd6c2c6b32ac1ec7e4a",
-    "extension/panel.js": "5f2b6b1c73cea77eadc1b7845ea3c6797aa6d750cf4834aedffc735baf5e984c",
+    "extension/panel.js": "1d36ca6b64b6a628fe00210efef3dddae20eb136d8d45bfae9bcdba7adc00df3",
     "extension/draft-store.js": "cb0e59d36aa568ce9c7efedf85a9df4baa0c53923f15be2b5befae622c02d8d4",
     "extension/note-fields.js": "a2c191fa3c0b7a67672544b591a8f3777add8e7b63af210b6c5689c55f265f5c",
-    "extension/transcript-panel.js": "7fd4f958d1e7acd0d5966dc2887481c446717410efbe494b7bb90873f892f8ab",
+    "extension/transcript-panel.js": "8269d63f547fe073db234b7bb0bddd2c958d0487cd06e9482facdd79461bd51c",
     "extension/summary-save.js": "de7d2df2b4ddbfd6461f88265d94c0a85823f253f9a1de951f30ca74ec9339ec",
     "extension/ai-stream.js": "6b6d281cb1b56510ba5f3a43a3d3515f7303bc3dfb0fed2d251ffcfd25685cc3",
-    "extension/folder-store.js": "27f2a672ce29209cfb3220c4319b0efc03fabc7df038a4d486145a60fe2ccc1d",
+    "extension/folder-store.js": "d03fe21c5580111608a234abe85ea07d628b100e784617227250e00ad3191f4e",
     "extension/quick-quote.js": "b55d0bebd6c9f3b3d93f18ba68ebe76b57e967619fb58b301d979686a8d2381f",
     "extension/storage-target.js": "cdf5e9778b829c8d783fe0b4bfa6fce1bca341a6ac46377c83da5fe4adff66fd",
     "extension/THIRD_PARTY_NOTICES.txt": "bdd7dccb73386edcce4d0c5318af9a305b789a6c18883aed4fd5c236acf4fde8",
     "extension/page-content.js": "600639e20645ca8fbb757cab1553d5da7fd9c9c598ce2549d16d8901784540af",
-    "extension/panel.html": "3785f821b3cf6bcd27fcce4df7021e639387ec34364add92b35e9b4c4f6a2dea",
-    "extension/learning-ui.js": "4f8bb73416f3a68e3adc9cba69fe6383f3a7f39970cd567bc4097e0f27aabcf9",
-    "extension/manifest.json": "decdcda738c2850df9aff52085bf197681e5404d64111031206fe6458b6dd1c3",
+    "extension/panel.html": "89e58d0f364309fa2d1f819aa4ce08719911b4951adc563f5e8dbd5dc70f4195",
+    "extension/learning-ui.js": "3ef47943ed020b8c89e64fd507e2391123e33ae8c1084629fa402d717ebb2b75",
+    "extension/manifest.json": "b431a2f999240ba1bb1f990ef62334cb46d58383b9a9bbd7aa7d1cb4532acb53",
     "extension/stream-request.js": "e320b5fb39fda800ce9df347a6812c7be60af2807baddd3baa57cafd2da2d26a",
     "extension/transcript-service.js": "113edd0679a3d2c1be56200befaebbe9131fdc6ecbe0d840ba0917464aba670d",
     "extension/visual-material.js": "58d54cc2b7b01771c8aaeee8298e13d2facee2d3d010f2a6c099169f9aab53e0",
@@ -271,7 +261,7 @@
     "extension/learning-capture.js": "e75bc2b20c3d1849b2918e08c5619614e8b2dd9c572eaa508bb12853aca2af52",
     "extension/learning-retrieval.js": "59303611028a5b8763b83681761258c428c4ad9bf10de9c4e24e3d061a14fa87",
     "extension/image-drafts.js": "662a44b6f0f2f64847a59904a7b010ad670c32c4c5e6b8e740b3c5e45e098a95",
-    "extension/panel.css": "15a06bf68dee292d2a0108f6f815b0615d3d62848215e3d15c01464229af7878",
+    "extension/panel.css": "39b989eb1b73051b97905442b3e280614fa95a6ac60a1d7badd0faa7a37041da",
     "extension/summary-policy.js": "e181d4cb19fcb5be5d271f06af94239e7d7039e6daa63528b9d9d31a4066e803",
     "extension/storage.js": "b595f8d40e39eca007e03df9a17f43fb850f041bd603304aa0f7319f8a61d16e",
     "extension/markdown.js": "f4d6f2968fefeb20ccc10e853fca45acdb1f951fe53e160012b78d4f9e277368",
@@ -293,13 +283,22 @@
     "ui/app/delete-record.tsx": "f0ac61a1914d75da0906c4e7c733a295203d597a9d22c6f03fcdeeb6cba8e7c9",
     "extension/record-actions.js": "20a1741570c6119b8bc5b5dbcf9075088b331a8a29d5fb48aba9faff56ed58af",
     "extension/summary-pipeline.js": "7a132ffff98611f5297ca7cd39b424fcbac93b0c04cff8d4c7634d9d505bfbe8",
-    "ui/app/library-shelf.tsx": "8df4a122ff7276ccb6a3342e585e6037b1471b9b32e198597c9af0e66167394b",
+    "ui/app/library-shelf.tsx": "0450783a2a72a6f36852eace940297a61299d30a6083ffc93c9fd6cb3707234a",
     "ui/app/publication-month.ts": "af5290d158ad14174900e2575ecaa28aec311bca17377ab4eaad3784fc03b2bd",
     "ui/app/library-desk-shelf.css": "6b93ec1f297c81d1f3ae92f6d7139562c590748a3ab6f5ab40ebb39a8422718e",
     "ui/app/library-record-feed.tsx": "a6f7da829abff0833702f198f4d71fef595bc2a54a48aa2b6e47a9a88cee24ba",
     "ui/app/library-record-feed.css": "568bbb604b2be4973d12db72e0df39ae83515d523651a80c8759f6c71e2f084f",
-    "ui/app/desk-shell.css": "f07ed6aa844868dbf978c77691f66812b9b1135d0537bd30ead169a236207bd3",
+    "ui/app/desk-shell.css": "0542bbbc416ca6504f93adbece8318eeae3875cd9121b3a96ed095cb424cfedf",
     "ui/app/learn/workspace.tsx": "9edba2a4317eb4ceb56dc10f4a847c66605bd050f66c78b77b4c7e3bc5653b56",
-    "extension/desk-theme.css": "76f1a8941545b841077a7eab71d60f4a6a4bc061f72fc88f9b82952fd7cd8b73"
+    "extension/desk-theme.css": "76f1a8941545b841077a7eab71d60f4a6a4bc061f72fc88f9b82952fd7cd8b73",
+    "ui/app/cover-art.ts": "156c6bfd3a0a01217283b97d9de4bdc7812df324719715056c26e166ce8e517b",
+    "ui/app/note-cover.tsx": "24aefce8e2a4f3827c712676b3314466688b7ea78abe0a02511cffa2a746b436",
+    "ui/app/reading-bookmark.ts": "89406270e49db3647b5a5bbcfd3ee8df0d204d6e3ea63d4d273378f109c323db",
+    "ui/app/reading-shelf.css": "ccedc8a928f93482c9e1090c4133882567c445b989285935627e777692c63d63",
+    "ui/app/reading-spread.css": "4d627152e84164c9882d7cdd8a4f0a50e710c30cfe3e30463378dacf31005204",
+    "ui/app/reading-type.css": "814eae0f736ff3f7c1ce23b1772be11b9c966fda331004c3bcfc3aee14512681",
+    "ui/app/reading-type.tsx": "fee74451d4a2db833eebacddc220a7a70fb4475149066cd2df6609c0860bf37c",
+    "ui/app/source-annotations.ts": "afbe1b3f9c4e4252750909c8fb0d5146681b95eec73c8062331212da57e8a600",
+    "extension/cover-art.js": "250e5733504b492e28b7eb17ca8d13e587f2a67d6c4f51328bc0261f6e749385"
   }
 }

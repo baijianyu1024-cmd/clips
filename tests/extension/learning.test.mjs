@@ -74,3 +74,32 @@ test('learning streams complete validated paragraphs before saving, never unfini
  return new Response(event(json.slice(0,-2))+event(json.slice(-2))+'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');}});
  const result=await run('ask',{chatId:id(),turnId:id(),revision:0,question:'Agent 状态'},p=>seen.push(p));assert.equal(seen.filter(p=>p.answer).length,1);assert.equal(seen.find(p=>p.answer).answer[0].references[0],result.chat.turns[0].answer[0].references[0]);assert.match(payload.messages[0].content,/必须使用 Markdown/);
 });
+
+test('ask from a book restricts the first request to that note and leaves the general draft untouched', async () => {
+ const noteId = id();
+ const dom = new JSDOM('<div id="root"></div>', {url:'https://clips.local/learn?scope='+noteId});
+ const root = dom.window.document.querySelector('#root');
+ let asked;
+ const dispose = mountLearning(root, {
+   libraryURL:'/', noteURL:x=>'/?note='+x,
+   request:async q=>q.path==='/api/notes'?{notes:[{id:noteId,title:'one',status:'read'}]}:{chats:[]},
+   run:async (action, input)=>{
+     if(action==='status') return {configured:true};
+     if(action==='ask'){ asked=input; throw new Error('offline test'); }
+   },
+ });
+ await new Promise(r=>setTimeout(r,20));
+ assert.match(root.querySelector('#learn-scope').textContent, /已选 1 篇/);
+ const question=root.querySelector('#learn-question');
+ question.value='文章中的关键判断是什么？';
+ question.dispatchEvent(new dom.window.Event('input'));
+ await new Promise(r=>setTimeout(r,10));
+ assert.equal(dom.window.localStorage.getItem('clips:temporary:v1:learning-question:new'), null);
+ assert.ok(dom.window.localStorage.getItem('clips:temporary:v1:learning-question:note:'+noteId));
+ root.querySelector('#learn-form').dispatchEvent(new dom.window.Event('submit',{cancelable:true}));
+ assert.deepEqual(asked.scope,[noteId]);
+ await new Promise(r=>setTimeout(r,10));
+ root.querySelector('[data-action="new"]').click();
+ assert.match(root.querySelector('#learn-scope').textContent, /全部笔记/);
+ dispose(); dom.window.close();
+});

@@ -4,7 +4,9 @@ import {attachMarkdownEditor} from './markdown-editor.js';
 import {createDraftStore,browserDraftStorage} from './draft-store.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function mountLearning(root,api){
- let chat=null,chats=[],notes=[],scope=[],busy=false,draft=null,requestId=null,destroyed=false,editor=null,materialTurn=null,materialTab='used',pending=null;
+ let initialScope = !api.chatId ? new URLSearchParams(root.ownerDocument.defaultView?.location.search || '').get('scope') : null;
+ if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(initialScope || ''))initialScope=null;
+ let chat=null,chats=[],notes=[],scope=initialScope?[initialScope]:[],busy=false,draft=null,requestId=null,destroyed=false,editor=null,materialTurn=null,materialTab='used',pending=null;
  const drafts=createDraftStore(api.draftStorage||browserDraftStorage(root.ownerDocument.defaultView));
  let previewKey='',restoreId=0,previewRevision=0,questionRevision=0;
  const $=q=>root.querySelector(q),noteURL=id=>api.noteURL(id),number=id=>(chat?.materials.findIndex(m=>m.id===id)??-1)+1;
@@ -66,7 +68,7 @@ export function mountLearning(root,api){
    for(const image of modal.querySelectorAll('[data-material-image]'))imageURL(image.dataset.materialImage).then(src=>{if(image.isConnected)image.src=src;}).catch(()=>{image.alt='图片文件暂时无法读取';});
  }
  function renderScopes(){const q=$('#learn-note-search').value.toLowerCase();$('#learn-note-options').innerHTML=notes.filter(n=>n.title.toLowerCase().includes(q)).map(n=>`<label><input type="checkbox" value="${n.id}" ${scope.includes(n.id)?'checked':''}>${esc(n.title)}</label>`).join('');}
- const questionKey=()=>`learning-question:${chat?.id||'new'}`;
+ const questionKey=()=>`learning-question:${chat?.id || (initialScope ? 'note:'+initialScope : 'new')}`;
  function previewButton(){ $('[data-action="resume-preview"]').hidden=!draft; }
  async function restoreTemporary(){
    const seq=++restoreId,chatId=chat?.id,qKey=questionKey(),initial=$('#learn-question').value,inputRevision=questionRevision;
@@ -133,7 +135,7 @@ export function mountLearning(root,api){
    if(b.dataset.ref)return await materials(b.dataset.turn,b.dataset.ref);
    if(b.dataset.materialTab){materialTab=b.dataset.materialTab;return await materials(materialTurn.id);}
    if(b.dataset.suggestion){$('#learn-question').value=b.dataset.suggestion;++questionRevision;void keepQuestion();$('#learn-question').focus();return;}
-   if(b.dataset.action==='new'){if(busy)return;chat=null;pending=null;requestId=null;$('#learn-question').value='';render();closeHistory();api.setChat?.('');await restoreTemporary();}
+   if(b.dataset.action==='new'){if(busy)return;initialScope=null;scope=[];$('#learn-scope').textContent='全部笔记 ▾';chat=null;pending=null;requestId=null;$('#learn-question').value='';render();closeHistory();api.setChat?.('');await restoreTemporary();}
    if(b.dataset.action==='scope'){renderScopes();$('#learn-scope-dialog').showModal();}
    if(b.dataset.action==='all-notes'){scope=[];renderScopes();}
    if(b.dataset.action==='scope-done'){$('#learn-scope-dialog').close();$('#learn-scope').textContent=scope.length?`已选 ${scope.length} 篇 ▾`:'全部笔记 ▾';}
@@ -158,6 +160,7 @@ export function mountLearning(root,api){
    finally{if(!destroyed){$('#learn-draft-title').readOnly=$('#learn-draft-body').readOnly=!draft;setBusy(false);}}
  };
 
+ if(initialScope)$('#learn-scope').textContent='已选 1 篇 ▾';
  render();
  (async()=>{try{const [{notes:list}]=await Promise.all([api.request({path:'/api/notes'}),refreshList()]);notes=list.filter(n=>!n.deletedAt&&!n.archived&&n.status!=='inbox');if(api.chatId)await openChat(api.chatId);else await restoreTemporary();const status=await api.run('status');if(!status.configured)notice('先在阅读设置中配置 DeepSeek，再开始提问。');}catch(e){notice(e.message,true);}})();
  return ()=>{destroyed=true;editor?.destroy();wide?.removeEventListener('change',closeWide);root.removeEventListener('click',click);root.innerHTML='';};
