@@ -107,6 +107,55 @@ export function mutateLocalNote(current, body) {
   n.revision++; n.updatedAt=now(); return n;
 }
 
+// Local reader and learning retrieval share one material file per snapshot.
+// Preserve the original block IDs and text offsets when importing a preview.
+function readerArticle(body, note) {
+  if (note.archived) throw new Error('请先恢复笔记，再保存原文副本。');
+  let article = body.article;
+  if (body.action === 'manual') {
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    if (text.length < 20) throw new Error('请粘贴至少一小段正文（20 字以上）。');
+    if (text.length > 180000) throw new Error('正文过长，请分段保存。');
+    article = {
+      method:'manual', sourceUrl:body.url, title:body.title || note.title,
+      blocks:text.split(/\n\s*\n/).map((part, i) => ({id:'b-'+i, type:'paragraph', text:part.trim()})),
+      warnings:['这份副本由你手动粘贴，未验证是否包含原文全部内容。'],
+    };
+  } else if (body.action !== 'save' || !uuid(body.id) || !['manual','import'].includes(article?.method)) {
+    throw new Error('本地阅读仅支持粘贴正文或导入文件。');
+  }
+  const {sourceUrl, method, warnings = []} = article;
+  const source = typeof sourceUrl === 'string' && sourceUrl.length <= 2000 && canonical(sourceUrl);
+  if (!source || !note.sources.some(s => canonical(s.url) === source)) throw new Error('正文与笔记来源不一致。');
+  if (!Array.isArray(article.blocks) || !article.blocks.length || article.blocks.length > 1500 ||
+      !Array.isArray(warnings) || warnings.length > 20 || warnings.some(w => typeof w !== 'string' || w.length > 500))
+    throw new Error('正文格式无效或段落过多。');
+  const ids = new Set();
+  let size = 0;
+  const blocks = article.blocks.map(block => {
+    const {id, type, text, level} = block || {};
+    if (typeof id !== 'string' || !/^b-\d+$/.test(id) || ids.has(id) ||
+        !['paragraph','heading','list','code','quote','image'].includes(type) ||
+        typeof text !== 'string' || text.length > 20000 || (size += text.length) > 180000)
+      throw new Error('正文段落无效或过长，请用空行分段后再试。');
+    ids.add(id);
+    // Never accept file keys or remote images from imported text.
+    return {id, type, text, ...(Number.isInteger(level) && level >= 1 && level <= 6 ? {level} : {})};
+  });
+  return {sourceUrl, resolvedUrl:sourceUrl, method, blocks, warnings,
+    title:String(article.title || note.title).trim().slice(0,300) || new URL(source).hostname,
+    byline:String(article.byline || '').slice(0,300), published:String(article.published || '').slice(0,100)};
+}
+function materialMeta({id, noteId, title, sourceUrl, method, createdAt, blocks}) {
+  return {id, noteId, title, sourceUrl, method, createdAt, blockCount:blocks.length};
+}
+async function readMaterial(root, meta) {
+  if (!uuid(meta?.id)) throw new Error('找不到这份原文副本。');
+  const snapshot = await readJSON(root, 'materials/'+meta.id+'.json', true);
+  if (!snapshot || snapshot.id !== meta.id || snapshot.noteId !== meta.noteId ||
+      !Array.isArray(snapshot.blocks) || !canonical(snapshot.sourceUrl)) throw new Error('原文副本缺失或与笔记不匹配。');
+  return snapshot;
+}
 export function createFolderRepository(root, id, lock = task => task()) {
   async function load() { const data=validateLibrary(await readJSON(root,FILE)); if(data.id!==id) throw new Error('这个文件夹的资料库已改变，请重新选择。'); return data; }
   async function commit(data, old) {
@@ -125,8 +174,9 @@ export function createFolderRepository(root, id, lock = task => task()) {
     data.revision=old.revision+1; data.updatedAt=now();
     await write(root,FILE,JSON.stringify(data,null,2));
   }
-  async function request({path='/api/notes',method='GET',body={}}={}) {
-    if(!['/api/notes','/api/tags','/api/media','/api/transcripts','/api/learning','/api/materials'].includes(path.split('?')[0]) || !['GET','POST','PATCH'].includes(method)) throw new Error('不支持的资料库请求。');
+  async function request({path='/api/notes',method='GET',body={},expectedLibraryId}={}) {
+    if(expectedLibraryId !== undefined && expectedLibraryId !== id) throw Object.assign(new Error('资料库已切换，请重新打开。'), {status:409});
+    if(!['/api/notes','/api/tags','/api/media','/api/transcripts','/api/learning','/api/materials','/api/reader'].includes(path.split('?')[0]) || !['GET','POST','PATCH'].includes(method)) throw new Error('不支持的资料库请求。');
     return lock(async()=>{
       const old=await load(), data=structuredClone(old), prefix=await sha256(id);
       data.notes=data.notes.map(noteDefaults);
@@ -146,19 +196,37 @@ export function createFolderRepository(root, id, lock = task => task()) {
         if(previous)await write(root,'backups/chat-'+chat.id+'.json',JSON.stringify(previous));
         await write(root,file,JSON.stringify(next,null,2));return {chat:next};
       }
-      if(path.startsWith('/api/materials')){
-        const noteId=body.noteId||new URL(path,'https://clips.local').searchParams.get('note');
+      if(path.startsWith('/api/materials') || path.startsWith('/api/reader')){
+        const reader=path.startsWith('/api/reader'), params=new URL(path,'https://clips.local').searchParams;
+        const materials=data.materials || [], detail=reader && method==='GET' && params.has('id');
+        const meta=detail ? materials.find(m=>m.id===params.get('id')) : null;
+        const noteId=method==='GET' ? params.get(reader?'noteId':'note') ?? meta?.noteId : body.noteId;
         const note=data.notes.find(n=>n.id===noteId);if(!note||note.deletedAt)throw new Error('笔记不存在');
         if(method==='GET'){
-          const metas=(data.materials||[]).filter(s=>s.noteId===noteId).slice(-12).reverse();
-          return {snapshots:await Promise.all(metas.map(m=>readJSON(root,'materials/'+m.id+'.json')))};
+          if(detail){
+            if(meta?.noteId!==noteId)throw new Error('找不到这份原文副本。');
+            return {snapshot:await readMaterial(root,meta)};
+          }
+          const metas=materials.filter(s=>s.noteId===noteId).reverse();
+          if(!reader)return {snapshots:await Promise.all(metas.slice(0,12).map(m=>readMaterial(root,m)))};
+          const snapshots=[];
+          // Older folders only indexed IDs and dates. Read those files without migrating on open.
+          for(const m of metas) snapshots.push(uuid(m.id) && canonical(m.sourceUrl) && m.blockCount ? m : materialMeta(await readMaterial(root,m)));
+          return {snapshots};
         }
         if(method!=='POST')throw new Error('不支持的材料操作');
-        const snapshot=validateCapture(body,note,prefix);
-        if((data.materials||[]).some(m=>m.id===snapshot.id))return {saved:true};
+        const article=reader ? readerArticle(body,note) : null;
+        if(reader && body.action==='manual')return {article};
+        const snapshot=reader ? {...article,id:body.id,noteId,createdAt:now()} : validateCapture(body,note,prefix);
+        const existing=materials.find(m=>m.id===snapshot.id);
+        if(existing){
+          if(existing.noteId!==noteId)conflict();
+          return reader ? {snapshot:await readMaterial(root,existing)} : {saved:true};
+        }
         for(const b of snapshot.blocks)if(b.imageKey)await fileAt(root,'images/'+b.imageKey);
         await write(root,'materials/'+snapshot.id+'.json',JSON.stringify(snapshot,null,2));
-        data.materials=[...(data.materials||[]),{id:snapshot.id,noteId,createdAt:snapshot.createdAt}];await commit(data,old);return {saved:true};
+        data.materials=[...materials,materialMeta(snapshot)];await commit(data,old);
+        return reader ? {snapshot} : {saved:true};
       }
       if(path.startsWith('/api/media')) {
         if(method==='GET') {

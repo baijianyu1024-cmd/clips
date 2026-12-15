@@ -6,13 +6,13 @@ export function createLibraryPlatform({adapter,target,tabs,baseURL,storage=local
  const assertCurrent=async()=>{if(targetKey(await adapter.target())!==scope){onChanged();throw Object.assign(new Error('资料库已切换，请重新打开。当前输入仍保留在原资料库。'),{status:409});}};
  const request=async(input,init={})=>{
   const url=new URL(String(input),baseURL),path=url.pathname+url.search;
-  if(!/^\/api\/(notes|tags|media|transcripts|materials|learning)(?:\?|$)/.test(path))return Response.json({error:'这份原文副本暂未保存在当前资料库，请返回来源页面阅读。'},{status:404});
+  if(!/^\/api\/(notes|tags|media|transcripts|materials|learning|reader)(?:\?|$)/.test(path))return Response.json({error:'这份原文副本暂未保存在当前资料库，请返回来源页面阅读。'},{status:404});
   if(init.signal?.aborted)throw new DOMException('Aborted','AbortError');
   try{
    await assertCurrent();let body;
    if(init.body instanceof FormData){const file=init.body.get('file');if(!(file instanceof Blob)||file.size>8*1024*1024)throw new Error('图片无效或超过 8 MB。');const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));body={base64:btoa(binary),type:file.type,name:file.name||'图片'};}
    else if(init.body)body=JSON.parse(init.body);
-   const result=await adapter.cloud({path,method:init.method||'GET',...(body?{body}:{})});
+   const result=await adapter.cloud({path,method:init.method||'GET',...(body?{body}:{}),expectedLibraryId:target.id});
    await assertCurrent();if(init.signal?.aborted)throw new DOMException('Aborted','AbortError');
    return Response.json(result);
   }catch(e){if(e.name==='AbortError')throw e;return Response.json({error:e.message||'操作失败，输入仍保留。'},{status:e.status||400});}

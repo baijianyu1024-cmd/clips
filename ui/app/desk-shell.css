@@ -1,14 +1,8 @@
 .library-desk-shell {
-  --desk-gutter: clamp(16px, 3.3vw, 36px);
-  --desk-page: #fbfcfa;
-  --desk-rail: #f0f3ef;
-  --desk-text: #232922;
-  --desk-secondary: #566056;
-  --desk-line: #d8dfd6;
-  --desk-wash: #e2e9e1;
-  --desk-active: #315647;
-  --desk-marker: #ebd67c;
-  --desk-rail-width: clamp(146px, 15vw, 174px);
+  --desk-gutter: clamp(16px, 3.3vw, 36px); --desk-marker: #ebd67c;
+  --desk-rail: #f5f7f4; --desk-page: #fff; --desk-text: #1e2b26;
+  --desk-line: #e1e8e3; --desk-active: #204f41; --desk-secondary: #61736b;
+  --desk-wash: #e3ebe5; --desk-rail-width: clamp(158px, 17vw, 214px);
 }
 .library-desk-shell {
   --ink: var(--desk-text);
@@ -33,14 +27,14 @@
   border-right: 1px solid var(--desk-line);
   align-items: stretch;
 }
-.library-desk-shell .sidebar .brand { gap: 8px; padding: 0 8px 23px; }
+.library-desk-shell .sidebar .brand { gap: 8px; padding: 0; }
 .library-desk-shell .sidebar .brand img { width: 25px; height: 25px; }
-.library-desk-shell .brand > span { display: block; font-family: inherit; font-size: 26px; font-weight: 680; line-height: 1.05; letter-spacing: -1.5px; }
+.library-desk-shell .brand > span { display: block; font-family: inherit; font-size: 24px; font-weight: 680; line-height: 1.05; letter-spacing: -1.5px; }
 .library-desk-shell .sidebar nav { display: grid; gap: 4px; }
 .library-desk-shell .sidebar .nav-item, .library-desk-shell .sidebar .topic {
   justify-content: flex-start;
-  min-height: 32px;
-  gap: 9px;
+  min-height: 36px;
+  gap: 12px;
   margin: 0;
   padding: 6px 9px;
   border-radius: 5px;
@@ -49,8 +43,8 @@
 }
 .library-desk-shell .sidebar .nav-item > span { display: inline; }
 .library-desk-shell .sidebar .nav-item svg { width: 15px; height: 15px; stroke-width: 1.7; }
-.library-desk-shell .sidebar .nav-count { margin-left: auto; font-size: 11px; }
-.library-desk-shell .sidebar .topics { display: block; padding: 23px 0 8px; min-height: 0; }
+.library-desk-shell .sidebar .nav-count { font-weight: 400; margin-left: auto; font-size: 11px; }
+.library-desk-shell .sidebar .topics { display: block; padding: 32px 0 8px; min-height: 0; }
 .library-desk-shell .sidebar .topic {
   display: block;
   max-width: 100%;
@@ -98,7 +92,26 @@
 .desk-navigation { padding: 0; border: 1px solid var(--desk-line); border-radius: 6px; max-height: calc(100dvh - 72px); width: 200px; margin: 56px auto 0 8px; }
 .desk-navigation::backdrop { background: #23292230; }
 .library-desk-shell .desk-navigation .sidebar { position: static; width: 100%; max-height: calc(100dvh - 76px); overflow: auto; border: 0; padding: 12px 8px; }
-.desk-navigation .sidebar .brand { display: none; }
+.library-desk-shell .sidebar .brand svg { color: #135c46; transform: rotate(-12deg); }
+.library-desk-shell .sidebar .topic .tag-bead { display: inline-block; height: 7px; width: 7px; border-radius: 50%; margin: 0 13px 2px 4px; }
+.library-desk-shell .sidebar .avatar { background: #dfeae1; color: var(--accent); }
+.library-desk-shell .rail-heading { display: flex; flex: none; align-items: center; justify-content: space-between; margin: 0 0 20px 7px; }
+.library-desk-shell .rail-toggle { display: grid; place-items: center; width: 30px; height: 30px; color: var(--muted); border-radius: 6px; }
+.library-desk-shell .rail-toggle:hover { color: var(--accent); background: var(--surface-muted); }
+.library-desk-shell .desk-navigation .rail-heading,
+.library-desk-shell .sidebar .nav-item.rail-tags { display: none; }
+@media (min-width:651px) {
+  .library-desk-shell:has(> .sidebar[data-compact=true]) { --desk-rail-width: 60px; }
+  .library-desk-shell > .sidebar[data-compact=true] .rail-heading { margin-left: 0; justify-content: center; }
+  .library-desk-shell > .sidebar[data-compact=true] :is(.brand,.nav-item > span,.topics,.personal) { display: none; }
+  .library-desk-shell > .sidebar[data-compact=true] .nav-item { display: flex; justify-content: center; min-height: 38px; }
+  .library-desk-shell > .sidebar[data-compact=true] .nav-item svg { width: 17px; height: 17px; }
+}
+@media (max-height: 650px) {
+  .library-desk-shell .sidebar { overflow-y: auto; padding-block: 12px; }
+  .library-desk-shell .sidebar .topics { flex: 1 0 auto; padding-top: 16px; overflow: visible; }
+  .library-desk-shell .rail-heading { margin-bottom: 10px; }
+}
 .library-desk-shell :is(button,summary):focus-visible, .library-desk-shell .sidebar :is(a,button):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (max-width:650px) {
   .library-desk-shell { --desk-gutter: 13px; }

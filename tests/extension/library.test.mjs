@@ -11,7 +11,15 @@ test('shared library UI writes actual files: create, records, summary, drafts, t
  // 0.15.0 side-panel AI summaries were stored without optional images/edited.
  // Start from that on-disk format, not only notes created by this UI.
  const seeded=(await repo.request({method:'POST',body:{id:crypto.randomUUID(),fields:{title:'侧栏 AI 摘要兼容验证'}}})).note;
+ const png=Buffer.from([137,80,78,71,13,10,26,10,0,0]).toString('base64');
+ const {image}=await repo.request({path:'/api/media',method:'POST',body:{name:'示意图.png',base64:png}});
  const legacy=JSON.parse(await disk.read('clips.json'));
+ const illustrated={id:crypto.randomUUID(),text:'',thought:'**结合图示**',images:[image],createdAt:seeded.createdAt,sourceUrl:'https://example.org/read',sourceTitle:'阅读手记',videoTime:null};
+ legacy.notes[0].clips=[
+   illustrated,
+   {...illustrated,id:crypto.randomUUID(),text:'引用一段',thought:'带图批注'},
+   {...illustrated,id:crypto.randomUUID(),thought:''},
+ ];
  legacy.notes[0].published='2024.2.19';
  legacy.notes[0].coreSummary={id:crypto.randomUUID(),text:'- 从侧栏保存的纯文字摘要',origin:'ai',scope:'原文与随读记录',provider:'DeepSeek',model:'deepseek-flash',createdAt:seeded.createdAt};
  legacy.notes[0].coreSummaryHistory=[{...legacy.notes[0].coreSummary,id:crypto.randomUUID(),text:'上一版纯文字摘要'}];
@@ -21,6 +29,7 @@ test('shared library UI writes actual files: create, records, summary, drafts, t
  for(const name of ['window','document','localStorage','sessionStorage','location','history','HTMLElement','HTMLInputElement','HTMLTextAreaElement','HTMLDialogElement','Element','Node','MutationObserver','Event','MouseEvent','getComputedStyle','navigator'])Object.defineProperty(globalThis,name,{configurable:true,value:typeof dom.window[name]==='function'&&name==='getComputedStyle'?dom.window[name].bind(dom.window):dom.window[name]});
  window.confirm=()=>true;window.scrollTo=()=>{};Element.prototype.scrollIntoView=()=>{};
  globalThis.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};
+ document.fonts=new window.EventTarget();
  HTMLDialogElement.prototype.showModal=function(){this.open=true;};HTMLDialogElement.prototype.close=function(){this.open=false;};
  globalThis.requestAnimationFrame=window.requestAnimationFrame.bind(window);globalThis.cancelAnimationFrame=window.cancelAnimationFrame.bind(window);
  const cache={clipsStorageTarget:target};globalThis.chrome={runtime:{id:'test',getURL:path=>'https://extension.test/'+path,async sendMessage(m){try{return {ok:true,data:await repo.request(m.request)};}catch(e){return {ok:false,error:e.message,status:e.status};}}},tabs:{query:async()=>[]},storage:{local:{get:async keys=>Object.fromEntries((Array.isArray(keys)?keys:[keys]).map(k=>[k,cache[k]])),set:async values=>Object.assign(cache,values),remove:async keys=>(Array.isArray(keys)?keys:[keys]).forEach(k=>delete cache[k])},onChanged:{addListener(){}}}};
@@ -30,14 +39,32 @@ test('shared library UI writes actual files: create, records, summary, drafts, t
  const input=(selector,value)=>{const el=$(selector);assert.ok(el,selector);const proto=el.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(el,value);el.dispatchEvent(new Event('input',{bubbles:true}));};
  const submit=selector=>$(selector).dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
  const pause=()=>new Promise(r=>setTimeout(r,40));
- await until(()=>!!$('.shelf-card'));
- assert.ok($('.shelf-section[aria-label="继续阅读"] .shelf-card'));
+ await until(()=>!!$('.reading-book'));
+ const rail = $('.sidebar');
+ $('.rail-toggle').click();
+ await until(()=>rail.dataset.compact==='true');
+ assert.equal($('.rail-toggle').getAttribute('aria-expanded'),'false');
+ assert.equal($('.sidebar [aria-current="page"]').getAttribute('aria-label'),'笔记库');
+ $('.rail-tags').click();
+ await until(()=>rail.dataset.compact==='false');
+ assert.equal($('.rail-toggle').getAttribute('aria-expanded'),'true');
+ assert.ok($('.continue-shelf[aria-label="继续阅读"] .reading-book canvas'));
  assert.ok(!$('.library-home').textContent.includes('从侧栏保存的纯文字摘要'));
- assert.ok($('.shelf-published').textContent.includes('2024'));
- assert.equal($('.shelf-status[data-last-read="true"]'), null);
- $('.shelf-card').click();await until(()=>!!$('.note-detail'));
+ assert.ok($('.book-name').title.includes('发布于 2024年2月'));
+ assert.equal($('.book-meta time[data-last-read="true"]'), null);
+ $('.reading-book').click();await until(()=>!!$('.note-detail'));
+ assert.equal($('.passage-illustrated .passage-note strong')?.textContent,'结合图示');
+ assert.equal($('.passage-illustrated .clip-origin a')?.href,illustrated.sourceUrl);
+ assert.equal($('.passage-illustrated .passage-text'),null);
+ assert.equal(all('.passage-illustrated img').length,1);
+ assert.ok($('.passage-pair .passage-original + .passage-note img'));
+ assert.ok($('.passage-solo .passage-figures img'));
+ $('.passage-illustrated .reading-event-image').click();
+ await until(()=>!!$('dialog.lightbox img'));
+ $('dialog.lightbox [aria-label="关闭"]').click();
+ await until(()=>!$('dialog.lightbox'));
  $('[aria-label="返回列表"]').click();
- await until(()=>$('.shelf-status[data-last-read="true"]')?.textContent.includes('上次阅读'));
+ await until(()=>$('.book-meta time[data-last-read="true"]')?.textContent.includes('上次阅读'));
  async function editShelfNote() {
    $('.shelf-more').click();
    await until(()=>!!$('.shelf-edit'));
@@ -47,11 +74,11 @@ test('shared library UI writes actual files: create, records, summary, drafts, t
  await editShelfNote();
  assert.equal($('dialog.editor-modal input[type="month"]').value,'2024-02');
  input('dialog.editor-modal [aria-label="笔记标题"]','侧栏 AI 摘要兼容验证（已改名）');await pause();submit('dialog.editor-modal form');
- await until(()=>!$('dialog.editor-modal')&&!!$('.shelf-card'));
+ await until(()=>!$('dialog.editor-modal')&&!!$('.reading-book'));
  assert.equal((await repo.request()).notes[0].published,'2024.2.19');
  await editShelfNote();
  input('dialog.editor-modal input[type="month"]','2025-03');await pause();submit('dialog.editor-modal form');
- await until(()=>!$('dialog.editor-modal')&&!!$('.shelf-card'));
+ await until(()=>!$('dialog.editor-modal')&&!!$('.reading-book'));
  assert.equal((await repo.request()).notes[0].published,'2025-03');
  clickText('全部记录');await until(()=>!!$('.library-record')&&document.body.textContent.includes('从侧栏保存的纯文字摘要'));
  $('.library-add').click();await until(()=>$('dialog.editor-modal'));
@@ -63,6 +90,8 @@ test('shared library UI writes actual files: create, records, summary, drafts, t
  clickText('记一笔');await until(()=>$('[aria-label="我的想法内容"]'));
  input('[aria-label="我的想法内容"]','**本地与云端共用界面**');await pause();submit('form.reading-inline-editor');await until(()=>!$('form.reading-inline-editor'));
  note=(await repo.request()).notes[0];assert.equal(note.clips.length,1);assert.equal(note.clips[0].thought,'**本地与云端共用界面**');assert.ok($('.reading-log strong'));
+ assert.ok($('.reading-event > .passage-thought strong'));
+ assert.equal($('.reading-event .passage-pair'),null);
  // A new record starts empty and its draft survives a component round trip.
  clickText('记一笔');await until(()=>$('[aria-label="我的想法内容"]'));assert.equal($('[aria-label="我的想法内容"]').value,'');input('[aria-label="我的想法内容"]','下一条未保存');await pause();assert.ok(Object.values(localStorage).some(v=>v.includes('下一条未保存')));clickText('放弃修改');await pause();
  // The summary is edited inline and keeps the most recent record revision.

@@ -16,17 +16,17 @@ export function createReadingTools({ adapter, getPage, getNotes, settings, getAc
   let answerState=null,thoughtDraft=null,savingThought=false,previewEpoch=0,previewVersion=0;
   const previews=createDraftStore(adapter);
   const previewKey=()=>`understanding-preview:${canonical(getPage().url)||getPage().url}`;
-  root.innerHTML=`<details class="understand im-chat"><summary>理解 / 翻译</summary><div class="understand-body">
+  root.innerHTML=`<details class="understand im-chat"><summary><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13v2a3 3 0 0 1-3 3H9l-5 3V7a3 3 0 0 1 3-3h5M18 2c0 3-1 5-4 5 3 0 4 2 4 5 0-3 1-5 4-5-3 0-4-2-4-5Z"/></svg>理解 / 翻译</summary><div class="understand-body">
     <div class="im-chat-head"><button type="button" data-reading-action="new-chat" title="开始新对话">新对话</button></div>
     <div class="understand-result" role="log" aria-label="理解对话" aria-live="polite" aria-relevant="additions"></div>
     <p class="understand-status" role="status"></p>
     <div class="im-composer">
       <div class="im-attachments" aria-label="待发送的附件" hidden></div>
-      <textarea id="understand-message" data-plain-text rows="2" maxlength="4000" aria-label="消息" placeholder="询问当前页面，或粘贴图片…"></textarea>
+      <textarea id="understand-message" data-plain-text rows="2" maxlength="4000" aria-label="消息" title="Enter 发送，Shift + Enter 换行" placeholder="询问当前页面，或粘贴图片…"></textarea>
       <div class="im-composer-tools"><div><button type="button" data-reading-action="selection" title="引用网页中选中的文字">❝ 引用</button><button type="button" data-reading-action="images" title="添加图片">＋ 图片</button></div><button type="button" class="im-send" data-reading-action="send" aria-label="发送消息" title="发送">↑</button></div>
       <input id="understand-files" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
     </div>
-    <div class="im-chat-meta"><small>Enter 发送 · Shift + Enter 换行</small><button type="button" class="im-save" data-reading-action="prepare-thought" hidden>保存到想法</button></div>
+    <div class="im-chat-meta"><button type="button" class="im-save" data-reading-action="prepare-thought" hidden>保存到想法</button></div>
     <details class="reading-source" hidden></details>
     <div class="understand-thought" hidden><label for="understand-thought-text">笔记预览</label><textarea id="understand-thought-text" data-plain-text rows="4" maxlength="20000"></textarea><p class="hint understand-destination"></p><div class="understand-thought-actions"><button type="button" data-reading-action="discard-thought">返回对话</button><button type="button" class="primary" data-reading-action="save-thought">保存到想法</button></div></div>
     <p class="understand-save-status" role="status"></p>
@@ -52,6 +52,7 @@ export function createReadingTools({ adapter, getPage, getNotes, settings, getAc
     for(const button of root.querySelectorAll('[data-reading-action=selection],[data-reading-action=images],[data-reading-action=remove-quote],[data-remove-understand]'))button.disabled=locked||addingImages||selecting;
     $('[data-reading-action=new-chat]').disabled=savingThought||addingImages||selecting;
     const save=$('[data-reading-action=prepare-thought]'),turns=conversation?.turns.length||0;
+    $('.im-chat-head').hidden = !turns && !pending && !requestPending && !thoughtDraft && !chatError;
     save.hidden=!turns&&!thoughtDraft;save.disabled=locked||(!thoughtDraft&&savedThrough===turns);
     save.textContent=thoughtDraft?'笔记预览':savedThrough&&savedThrough===turns?'已保存到想法':'保存到想法';
   }
@@ -194,7 +195,9 @@ export function createReadingTools({ adapter, getPage, getNotes, settings, getAc
     validateImageBatch(files);
     const used=conversation?.turns.flatMap(turn=>turn.images||[]).length||0;
     if(used+draftImages.length+files.length>MAX_IMAGES)throw new Error(`本次对话最多 ${MAX_IMAGES} 张图片，请先保存想法，再开始新对话。`);
-    const capturedKey=key,seq=explanation;addingImages=true;chatError='';renderChat();
+    const capturedKey = key;
+    const seq = explanation;
+    addingImages=true;chatError='';renderChat();
     try{
       const added=[];for(const file of files)added.push({...await prepareImage(await blobDataUrl(file),file.name||'图片'),id:crypto.randomUUID()});
       if(seq!==explanation||!await stillCurrent(capturedKey))return;

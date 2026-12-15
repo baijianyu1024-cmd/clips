@@ -14,6 +14,7 @@ import { createTranscriptPanel } from "./transcript-panel.js";
 import { canonical, findNote, matches, startPageNote, timeLabel } from "./core.js";
 import { adapter, native } from "./adapter.js";
 import { installMarkdownEditors, isMarkdownFocused } from './markdown-editor.js';
+import { paintNoteCover } from "./cover-art.js";
 import { createMetadataEditor } from './note-fields.js';
 
 const $ = selector => document.querySelector(selector);
@@ -138,20 +139,56 @@ async function openLibrary(noteId = '') {
 }
 
 function renderPage() {
-  const existing = findNote(notes, page.url), isCurrent = active()?.status !== "inbox" && (existing?.id === activeId || (active() && matches(active(), page.url)));
-  $("#page-card").innerHTML = `<div class="eyebrow">当前网页</div><h2>${escape(page.title)}</h2><div class="domain">${escape(host(page.url))}</div>${usablePage() ? `<button class="page-action" data-action="start" ${isCurrent ? "disabled" : ""}><span>${isCurrent ? "正在这篇笔记中记录" : existing?.status === "inbox" ? "开始阅读这篇待读内容" : existing ? "继续这篇笔记" : "为这篇开始笔记"}</span><span>${isCurrent ? "✓" : "↗"}</span></button>` : `<div class="domain">打开文章或视频，点击工具栏的 Clips 图标开始。</div>`}`;
+  const card = $("#page-card"), existing = findNote(notes, page.url), note = active();
+  // The active heading already identifies this page. Mismatches always keep the
+  // separate save-context warning, including drafts with an outside source.
+  card.hidden = !!note && (!usablePage() || (note.status !== "inbox" && (existing?.id === note.id || matches(note, page.url))));
+  if (card.hidden) { card.replaceChildren(); return; }
+  const pageHeading = note ? "" : `<div class="domain">${escape(host(page.url))}</div><h2>${escape(page.title)}</h2>`;
+  const action = existing?.status === "inbox" ? "开始阅读这篇待读内容" : existing ? "继续当前网页的笔记" : "为当前网页开始笔记";
+  card.innerHTML = usablePage()
+    ? `${pageHeading}<button class="page-action" data-action="start">${action}<span aria-hidden="true">↗</span></button>`
+    : '<p class="hint">打开一篇文章或视频，或选择已有笔记。</p>';
 }
+const coverMarkup = '<canvas class="panel-cover" width="112" height="60" aria-hidden="true"></canvas>';
 function renderActive() {
   const note = active();
   $("#composer").hidden = !note;
   noteTags.render();
   renderRecordContext();
+  const heading = $("#active-note");
+  $("#note-context-label").textContent = note ? "当前笔记" : "已有笔记";
   if (!note) {
-    $("#active-note").innerHTML = `<div class="empty"><h2>尚未开始笔记</h2><p>开始当前网页的笔记，或选择已有笔记。</p><button class="primary" data-action="start" ${usablePage() ? "" : "disabled"}>开始这篇笔记 ＋</button></div>`;
+    heading.replaceChildren();
     return;
   }
-  $("#active-note").innerHTML = `<div class="note-heading"><h1>${escape(note.title || "未命名笔记")}</h1></div><div class="note-info-actions"><button class="quiet" data-action="edit-metadata">编辑信息</button><button class="quiet" data-action="star" aria-pressed="${!!note.starred}">${note.starred?"★ 已星标":"☆ 星标"}</button><button class="quiet danger" data-action="delete-note">删除</button></div><p class="note-publication">${escape(({article:"文章",video:"视频",podcast:"播客",idea:"灵感",other:"其他"})[note.kind]||"其他")} · 内容发布时间：${escape(note.published||"未填写")}${note.timestamp?" · "+escape(note.timestamp):""}</p><div class="note-meta"><span>${note.status === "read" ? "已读完" : note.status === "inbox" ? "待阅读" : "正在读"} · ${note.clips.length} 条记录</span><button class="reading-status-button" data-action="status">${note.status === "read" ? "↶ 继续阅读" : "✓ 标记读完"}</button></div>${note.status === "read" ? `<button class="review-ready" data-action="review"><span>打开这篇笔记<small>查看全部记录</small></span><span>↗</span></button>` : ""}`;
+  const type = ({article:"文章", video:"视频", podcast:"播客", idea:"灵感", other:"其他"})[note.kind] || "其他";
+  const state = note.status === "read" ? "已读完" : note.status === "inbox" ? "待阅读" : "正在读";
+  const meta = [type, note.published && "发布于 " + note.published, note.timestamp].filter(Boolean);
+  const title = note.title || "未命名笔记";
+  heading.innerHTML = `<div class="note-heading">
+    <h1><button type="button" data-action="review" title="打开这篇笔记 · ${escape(title)}">${coverMarkup}<span>${escape(title)}<span aria-hidden="true"> ↗</span></span></button></h1>
+    <p class="note-publication">${escape(meta.join(" · "))}</p>
+  </div>
+  <div class="note-info-actions">
+    <span class="reading-state">${state} · ${note.clips.length} 条记录</span>
+    <button class="quiet" data-action="status">${note.status === "read" ? "继续阅读" : "标记读完"}</button>
+    <button class="quiet" data-action="star" aria-pressed="${!!note.starred}" title="${note.starred ? "取消星标" : "星标"}" aria-label="星标">${note.starred ? "★" : "☆"}</button>
+    <details class="note-more">
+      <summary aria-label="更多笔记操作" title="更多笔记操作">•••</summary>
+      <div><button class="quiet" data-action="edit-metadata">编辑信息</button><button class="quiet danger" data-action="delete-note">删除笔记</button></div>
+    </details>
+  </div>`;
+  paintNoteCover(heading.querySelector("canvas"), note.id);
 }
+document.addEventListener("click", event => {
+  const menu = $(".note-more[open]");
+  if (menu && (!menu.contains(event.target) || event.target.closest("button"))) menu.open = false;
+});
+document.addEventListener("keydown", event => {
+  const menu = $(".note-more[open]");
+  if (event.key === "Escape" && menu) { menu.open = false; menu.querySelector("summary").focus(); }
+});
 const viewQuote = clip => quoteView(clip, active()?.transcripts?.find(t => t.id === clip?.transcriptAnchor?.snapshotId)?.language);
 function renderRecordContext() {
   const warn = renderSaveContext($("#record-context"), $("#save-target"), active(), page, draft);
@@ -178,6 +215,14 @@ function renderQuote() {
   $("#pending-quote").innerHTML = quote ? `<div class="quote-draft"><button data-action="remove-quote" aria-label="移除这段摘录">×</button>${viewQuote(quote).original ? `<div class="text markdown-body">${renderMarkdown(viewQuote(quote).original)}</div>` : ""}${viewQuote(quote).pending ? `<p class="hint">中文译文待补齐，保存后可补译。</p>` : ""}${viewQuote(quote).translation ? `<div class="entry-translation"><small>中文 · AI 译文</small><div class="text markdown-body">${renderMarkdown(quote.translation.text)}</div></div>` : ""}<small>${escape(quote.sourceTitle || host(quote.sourceUrl))}${quote.videoTime !== null && quote.videoTime !== undefined ? " · " + timeLabel(quote.videoTime) : ""}</small>${note && !matches(note, quote.sourceUrl) ? `<small class="warning">来自另一篇网页；保存时会加入当前笔记并关联这个来源。</small>` : ""}</div>` : "";
   $("#draft-status").textContent = (draft.attachments?.length || draft.thought || draft.quote) ? draftSaveState : "";
 }
+function recordSourceLink(clip, note) {
+  if (!/^https?:\/\//i.test(clip.sourceUrl || "")) return "";
+  const video = youtubeId(clip.sourceUrl), timed = Number.isFinite(clip.videoTime);
+  const url = video && timed ? youtubeUrl(video, clip.videoTime) : clip.sourceUrl;
+  const title = clip.sourceTitle || host(url);
+  const label = canonical(clip.sourceUrl) === canonical(note.sources?.[0]?.url || "") ? "回到原文" : title;
+  return `<a href="${escape(url)}" target="_blank" rel="noopener" title="${escape(title)}">${escape(label)}${timed ? ' · ' + timeLabel(clip.videoTime) : ''} ↗</a>`;
+}
 function renderEntries() {
   recordEditor.detach(); const note=active(); savedImageObserver?.disconnect();
   if(savedImageScope!==note?.id){savedImageCache.clear();savedImageScope=note?.id;}
@@ -188,10 +233,22 @@ function renderEntries() {
   const extra=(kind,id,title,text,thought='',images=[],at='')=>`<div class="entry"><div class="entry-head"><span>${escape(title)}${at?' · '+stamp(at):''}</span>${edit(kind,id)}${remove(kind,id)}</div>${text?`<div class="text markdown-body">${renderMarkdown(text)}</div>`:''}${thought?`<div class="text markdown-body">${renderMarkdown(thought)}</div>`:''}${savedImageMarkup({id:kind+':'+id,images})}<div data-record-editor="${escape(kind+':'+id)}"></div></div>`;
   const summary = note.coreSummary;
   const hasSummary = !!(summary?.text?.trim() || summary?.images?.length);
-  $("#manual-summary").innerHTML = `<article class="entry core-summary-card"><header class="entry-head"><h2>核心摘要</h2><div class="core-summary-actions">${edit('core','new',hasSummary?'编辑':'自己写')}<button class="quiet" data-action="ai">${hasSummary?'重新生成':'AI 生成'}</button>${hasSummary?remove('core','core'):''}</div></header>${summary?.text?`<div class="text markdown-body">${renderMarkdown(summary.text)}</div>`:''}${savedImageMarkup({id:'core:new',images:summary?.images||[]})}${hasSummary?'':'<p class="hint core-summary-empty">还没有核心摘要</p>'}<div data-record-editor="core:new"></div></article>`;
+  const summaryBox = $("#manual-summary");
+  const expanded = summaryBox.dataset.note === note.id && !!summaryBox.querySelector('.summary-toggle[aria-expanded="true"]');
+  summaryBox.dataset.note = note.id;
+  summaryBox.innerHTML = `<article class="entry core-summary-card"><header class="entry-head">
+    <h2>${hasSummary ? `<button class="summary-toggle" aria-expanded="${expanded}" aria-controls="summary-body">核心摘要</button>` : "核心摘要"}</h2>
+    <div class="core-summary-actions">${edit('core','new',hasSummary?'编辑':'自己写')}<button class="quiet" data-action="ai">${hasSummary?'重新生成':'AI 生成'}</button>${hasSummary?remove('core','core'):''}</div>
+  </header><div id="summary-body" ${expanded ? "" : "hidden"}>${summary?.text?`<div class="text markdown-body">${renderMarkdown(summary.text)}</div>`:''}${savedImageMarkup({id:'core:new',images:summary?.images||[]})}${hasSummary?'':'<p class="hint core-summary-empty">还没有核心摘要</p>'}</div><div data-record-editor="core:new"></div></article>`;
+  const toggle = summaryBox.querySelector(".summary-toggle");
+  toggle?.addEventListener("click", () => {
+    const body = $("#summary-body");
+    body.hidden = !body.hidden;
+    toggle.setAttribute("aria-expanded", String(!body.hidden));
+  });
   const reviews = (note.reviews || []).filter(review => review.text?.trim());
   const entries=[...note.clips.map(c=>({...c,type:'clip'})),...note.aiSummaries.map(a=>({...a,type:'ai'}))].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
-  $("#entries").innerHTML=`${note.summary||note.thought||note.legacyRecordImages?.length?extra('legacy','legacy','以前留下的',note.summary,note.thought,note.legacyRecordImages||[]):''}${entries.length?`<div class="entries-heading"><span>随读记录</span><span>${entries.length} 条</span></div>`:''}${entries.map(e=>e.type==='ai'?extra('ai',e.id,'AI 辅助摘要',e.text,'',[],e.createdAt):`<div class="entry"><div class="entry-head"><time>${stamp(e.createdAt)}</time><button class="quiet" data-action="edit-record" data-id="${escape(e.id)}">编辑</button>${remove('clip',e.id)}</div>${viewQuote(e).original?`<blockquote><div class="markdown-body">${renderMarkdown(viewQuote(e).original)}</div></blockquote>`:''}${viewQuote(e).pending?'<p class="hint">中文译文待补齐</p>':''}${viewQuote(e).translation?`<div class="entry-translation"><small>中文 · AI 译文</small><div class="text markdown-body">${renderMarkdown(viewQuote(e).translation)}</div></div>`:''}${native&&e.transcriptAnchor&&e.translation?.scope!=='quote'&&needsChineseTranslation(e.text,note.transcripts?.find(t=>t.id===e.transcriptAnchor?.snapshotId)?.language)?`<button class="quiet" data-action="translate-record" data-id="${escape(e.id)}">${e.translation?'结合上下文重译':'补译中文'}</button>`:''}${e.thought?`<div class="text markdown-body">${renderMarkdown(e.thought)}</div>`:''}${savedImageMarkup(e)}<a href="${escape(youtubeId(e.sourceUrl)&&e.videoTime!==null?youtubeUrl(youtubeId(e.sourceUrl),e.videoTime):e.sourceUrl)}" target="_blank" rel="noopener">${escape(e.sourceTitle||host(e.sourceUrl))}${Number.isFinite(e.videoTime)?' · '+timeLabel(e.videoTime):''} ↗</a><div data-record-editor="${escape(e.id)}"></div></div>`).join('')}${(note.images||[]).map(image=>extra('image',image.key,'截图记录','','',[image],image.createdAt)).join('')}${reviews.length?`<section class="review-entries"><div class="entries-heading"><span>补充理解</span>${note.status==='read'?edit('new-review','new','＋ 补充'):''}</div><div class="entry review-composer" data-record-editor="new-review:new"></div>${reviews.map(r=>extra('review',r.id,'补充理解',r.text,'',[],r.createdAt)).join('')}</section>`:''}`;
+  $("#entries").innerHTML=`${note.summary||note.thought||note.legacyRecordImages?.length?extra('legacy','legacy','以前留下的',note.summary,note.thought,note.legacyRecordImages||[]):''}${entries.length?`<div class="entries-heading"><span>随读记录</span><span>${entries.length} 条</span></div>`:''}${entries.map(e=>e.type==='ai'?extra('ai',e.id,'AI 辅助摘要',e.text,'',[],e.createdAt):`<div class="entry"><div class="entry-head"><time>${stamp(e.createdAt)}</time><button class="quiet" data-action="edit-record" data-id="${escape(e.id)}">编辑</button>${remove('clip',e.id)}</div>${viewQuote(e).original?`<blockquote><div class="markdown-body">${renderMarkdown(viewQuote(e).original)}</div></blockquote>`:''}${viewQuote(e).pending?'<p class="hint">中文译文待补齐</p>':''}${viewQuote(e).translation?`<div class="entry-translation"><small>中文 · AI 译文</small><div class="text markdown-body">${renderMarkdown(viewQuote(e).translation)}</div></div>`:''}${native&&e.transcriptAnchor&&e.translation?.scope!=='quote'&&needsChineseTranslation(e.text,note.transcripts?.find(t=>t.id===e.transcriptAnchor?.snapshotId)?.language)?`<button class="quiet" data-action="translate-record" data-id="${escape(e.id)}">${e.translation?'结合上下文重译':'补译中文'}</button>`:''}${e.thought?`<div class="text markdown-body">${renderMarkdown(e.thought)}</div>`:''}${savedImageMarkup(e)}${recordSourceLink(e,note)}<div data-record-editor="${escape(e.id)}"></div></div>`).join('')}${(note.images||[]).map(image=>extra('image',image.key,'截图记录','','',[image],image.createdAt)).join('')}${reviews.length?`<section class="review-entries"><div class="entries-heading"><span>补充理解</span>${note.status==='read'?edit('new-review','new','＋ 补充'):''}</div><div class="entry review-composer" data-record-editor="new-review:new"></div>${reviews.map(r=>extra('review',r.id,'补充理解',r.text,'',[],r.createdAt)).join('')}</section>`:''}`;
   recordEditor.mount(); renderSavedImageThumbnails();
 }
 function imageRecord(id){const n=active();if(!n)return null;if(id==='core:new')return n.coreSummary;if(id==='legacy:legacy')return {images:n.legacyRecordImages||[]};if(id.startsWith('image:'))return {images:n.images.filter(i=>i.key===id.slice(6))};return n.clips.find(c=>c.id===id);}
@@ -365,8 +422,32 @@ async function viewImages(items, isDraft = false) {
 async function showChooser() {
   await refreshNotes();
   const available = notes.filter(n => !n.deletedAt && !n.archived).sort((a, b) => (a.status === "reading" ? -1 : 0) - (b.status === "reading" ? -1 : 0) || b.updatedAt.localeCompare(a.updatedAt));
-  $("#note-options").innerHTML = available.length ? available.map(n => `<button class="note-option" data-action="select-note" data-id="${escape(n.id)}">${escape(n.title || "未命名笔记")}<small>${n.status === "read" ? "已读完" : n.status === "reading" ? "正在读" : "待读"} · ${n.clips.length} 条发现${activeId === n.id ? " · 当前笔记" : ""}</small></button>`).join("") : `<p class="hint">还没有笔记。回到文章，手动开始第一篇。</p>`;
-  $("#chooser").showModal();
+  const search = $("#note-search"), options = $("#note-options");
+  search.value = "";
+  search.hidden = !available.length;
+  $("#note-no-match").hidden = true;
+  options.innerHTML = available.length ? available.map(n => `<button class="note-option" data-action="select-note" data-id="${escape(n.id)}" aria-current="${activeId === n.id}">${coverMarkup}<span>${escape(n.title || "未命名笔记")}<small>${n.status === "read" ? "已读完" : n.status === "reading" ? "正在读" : "待读"} · ${n.clips.length} 条记录${activeId === n.id ? " · 当前笔记" : ""}</small></span></button>`).join("") : '<p class="hint">还没有笔记，先从一篇文章开始。</p>';
+  const rows = [...options.querySelectorAll(".note-option")];
+  search.oninput = () => {
+    const query = search.value.trim().toLowerCase();
+    rows.forEach((row, i) => { row.hidden = !(available[i].title || "未命名笔记").toLowerCase().includes(query); });
+    $("#note-no-match").hidden = rows.some(row => !row.hidden);
+    options.scrollTop = 0;
+  };
+  const chooser = $("#chooser");
+  chooser.showModal();
+  options.scrollTop = 0;
+  if (typeof IntersectionObserver === "function") {
+    const observer = new IntersectionObserver(items => {
+      for (const {target, isIntersecting} of items) {
+        if (!isIntersecting) continue;
+        observer.unobserve(target);
+        paintNoteCover(target.querySelector("canvas"), target.dataset.id);
+      }
+    }, {root: options});
+    rows.forEach(row => observer.observe(row));
+    chooser.addEventListener("close", () => observer.disconnect(), {once:true});
+  }
 }
 async function showSettings() {
   const config = await adapter.config(), captions = await adapter.transcriptConfig();
@@ -527,7 +608,10 @@ async function saveAI() {
   }
   await adapter.remove("aiJob:" + id); await adapter.remove("aiMaterial:" + id); await adapter.remove("aiOutput:" + job.id);
   $("#ai-dialog").close(); render(); notice(job.purpose === "core" ? "核心摘要已保存。" : "AI 辅助记录已保存。");
-  if (job.purpose === "core" && activeId === id) $("#manual-summary").scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  if (job.purpose === "core" && activeId === id) {
+    $('#manual-summary .summary-toggle[aria-expanded="false"]')?.click();
+    $("#manual-summary").scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  }
 }
 let pendingEditTask = null;
 async function consumeRecordEdit() {

@@ -9,6 +9,7 @@ import { quoteView } from "@/extension/quote-context.js";
 import { youtubeId, youtubeUrl } from "@/extension/youtube.js";
 import { imageSchema, type Note } from "./model";
 import "./note-content.css";
+import ReadingTypeButton, { useReadingType } from "./reading-type";
 
 type Image = Note["images"][number];
 type Entry = { id: string; at?: string; type: "legacy" } | { id: string; at?: string; type: "clip"; clip: Note["clips"][number] } | { id: string; at?: string; type: "image"; image: Image };
@@ -17,8 +18,20 @@ const domain = (url: string) => { try { return new URL(url).hostname.replace(/^w
 const stamp = (value: string) => new Date(value).toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
 const sameImages = (a: Image[], b: Image[]) => a.map(i => i.key).join() === b.map(i => i.key).join();
 
-export default function ReadingTimeline({ note, onUpdate, onPreview, onAnchor, editTarget, onClose }: { note: Note; onUpdate: (note: Note) => void; onPreview: (key: string) => void; onAnchor: (clip: Note["clips"][number]) => void; editTarget?: string; onClose?: () => void }) {
+export default function ReadingTimeline({ note, onUpdate, onPreview, onAnchor, editTarget, onClose, initialClipId, focused, onFocusClip, onDraftChange }: { onDraftChange?: (hasDraft: boolean) => void; initialClipId?: string; focused?: string; onFocusClip?: (id: string) => void; note: Note; onUpdate: (note: Note) => void; onPreview: (key: string) => void; onAnchor: (clip: Note["clips"][number]) => void; editTarget?: string; onClose?: () => void }) {
+  const typography = useReadingType();
+  const passageRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!initialClipId || !passageRef.current) return;
+    const frame = requestAnimationFrame(() => {
+      const target = passageRef.current;
+      if (target && target.getBoundingClientRect().top > window.innerHeight * .55) target.scrollIntoView({block: "start"});
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [initialClipId]);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const hasDraft = !!draft;
+  useEffect(() => { onDraftChange?.(hasDraft); }, [onDraftChange, hasDraft]);
   const draftRef = useRef<Draft | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -130,7 +143,7 @@ export default function ReadingTimeline({ note, onUpdate, onPreview, onAnchor, e
     return images.length > 0 && <div className="record-images">{images.map(img => <div key={img.key}><button type="button" className="reading-event-image" aria-label={`放大图片：${img.name}`} onClick={() => onPreview(img.key)}><MediaImage loading="lazy" src={`/api/media?key=${encodeURIComponent(img.key)}`} alt={img.name}/></button>{editable && <button type="button" className="core-image-remove" disabled={busy} aria-label={`移除记录图片：${img.name}`} onClick={() => draft && keep({ ...draft, images: draft.images.filter(i => i.key !== img.key) })}><X size={14}/></button>}</div>)}</div>;
   }
   const viewQuote = (clip: Note["clips"][number]) => quoteView(clip, note.transcripts?.find(t => t.id === clip.transcriptAnchor?.snapshotId)?.language);
-  function content(entry: Entry) {
+  function content(entry: Entry, paired = false) {
     const clip = entry.type === "clip" ? entry.clip : null;
     const quote = clip ? viewQuote(clip) : null;
     const thought = entry.type === "legacy" ? note.thought : clip?.thought;
@@ -141,16 +154,31 @@ export default function ReadingTimeline({ note, onUpdate, onPreview, onAnchor, e
       {quote?.translation && clip?.translation && <div className="clip-translation"><span className="clip-label">AI 译文 · {clip.translation.model}</span><Markdown className="prose">{quote.translation}</Markdown></div>}
       {quote?.pending && <p className="reading-log-empty">中文译文待补齐，可在插件中点击「补译中文」。</p>}
     </>;
-    const hasSource = text || quote?.translation || quote?.pending;
-    return <>
-      {thought && <Markdown className="prose clip-thought">{thought}</Markdown>}
-      {hasSource && (thought ? <details className="event-quotation"><summary>关联原文</summary>{source}</details> : source)}
-      {gallery(images)}
-      {clip && <div className="clip-origin">
+    const hasSource = Boolean(text?.trim() || quote?.translation?.trim() || (quote?.pending && clip?.text?.trim()));
+    const origin = clip && <div className="clip-origin">
         {clip.sourceUrl && <a href={youtubeId(clip.sourceUrl) && clip.videoTime !== null ? youtubeUrl(youtubeId(clip.sourceUrl), clip.videoTime) : clip.sourceUrl} target="_blank" rel="noopener noreferrer">{clip.sourceTitle || domain(clip.sourceUrl)}{clip.videoTime !== null && ` · ${Math.floor(clip.videoTime / 60)}:${String(Math.floor(clip.videoTime % 60)).padStart(2, "0")}`} ↗</a>}
         {(clip.anchor || clip.transcriptAnchor) && <button className="clip-anchor-link" onClick={() => onAnchor(clip)}>{clip.transcriptAnchor ? "查看字幕上下文" : "回到这段原文 ↗"}</button>}
-      </div>}
-    </>;
+      </div>;
+    const idea = thought?.trim() && <Markdown className="prose clip-thought">{thought}</Markdown>;
+    if (!paired) return <>{hasSource && source}{idea}{gallery(images)}{origin}</>;
+    const focus = () => { if (clip) onFocusClip?.(clip.id); };
+    if (!hasSource && !images.length) return <div className="passage-thought" onClick={focus}>
+      {idea}{origin}
+    </div>;
+    // With no excerpt the attachment can illustrate the thought at reading size.
+    // Keep it in the record's own gallery, never in the quoted source text.
+    const hasMargin = Boolean(idea || (hasSource && images.length));
+    const layout = !hasMargin ? "passage-solo" : hasSource ? "passage-pair" : "passage-pair passage-illustrated";
+    return <div className={layout}>
+      <div className={hasSource ? "passage-original" : "passage-figures"}>
+        {hasSource ? <div className="passage-text" onClick={focus}>{source}</div> : gallery(images)}
+        {origin}
+      </div>
+      {hasMargin && <aside className="passage-note" aria-label="页边笔记" onClick={focus}>
+        <span className="passage-note-label">{idea ? "我的想法" : "随读图片"}</span>
+        {idea}{hasSource && gallery(images)}
+      </aside>}
+    </div>;
   }
   function editor(target: string, entry?: Entry) {
     if (!expanded || !draft || draft.target !== target || readOnly) return null;
@@ -173,8 +201,10 @@ export default function ReadingTimeline({ note, onUpdate, onPreview, onAnchor, e
   ];
   entries.sort((a, b) => a.at && b.at ? Date.parse(a.at) - Date.parse(b.at) : a.at ? -1 : b.at ? 1 : 0);
   if (editTarget) return <section className="library-inline-editor" aria-label="编辑记录">{error && <p className="field-error" role="alert">{error}</p>}{draft && draft.target !== editTarget && <p className="field-error">这篇笔记有未保存的草稿，请先处理这份草稿。</p>}{draft && editor(draft.target, entries.find(e => e.id === draft.target))}</section>;
-  return <section className="reading-log" aria-label="随读记录">
-    <div className="section-heading"><h3>随读记录 <small>{entries.length}</small></h3>
+  const hasSource = !!(note.summary || note.clips.some(c => c.text));
+  return <section className="reading-log passage-log" style={typography} aria-label="随读记录">
+    <div className="section-heading"><h3>{hasSource ? "页边对读" : "随读记录"} <small>{entries.length}</small></h3>
+    {hasSource && <ReadingTypeButton/>}
     {!readOnly && <button className="text-button" disabled={busy} onClick={() => edit(draft?.target || "new")}><Plus size={14}/>{draft ? "继续编辑" : "记一笔"}</button>}</div>
     {error && <p className="field-error" role="alert">{error}</p>}
     {editor("new")}
@@ -182,9 +212,11 @@ export default function ReadingTimeline({ note, onUpdate, onPreview, onAnchor, e
     {note.timestamp && <div className="timestamp"><Clock3 size={14}/>关键时间点 <strong>{note.timestamp}</strong></div>}
     <ol className="reading-timeline">{entries.map(e => {
       const editing = expanded && draft?.target === e.id && !readOnly;
-      return <li className="reading-event" key={e.id}><span className="reading-event-dot" aria-hidden="true"/>
+      return <li className="reading-event" key={e.id} ref={initialClipId === e.id ? passageRef : undefined}
+        data-focused={focused === e.id} data-clip={e.id}
+        onFocus={() => { if (e.type === "clip") onFocusClip?.(e.id); }}>
         <div className="reading-event-meta">{e.at ? <time dateTime={e.at}>{stamp(e.at)}</time> : <span>时间未记录</span>}<span>{e.type === "legacy" ? "此前留下的记录" : e.type === "image" ? "截图" : e.clip.thought ? "随读想法" : e.clip.text ? viewQuote(e.clip).language === "other" ? "中文引用" : "原文摘录" : "记录"}</span><div className="record-actions">{!readOnly && !editing && <button className="text-button record-edit" disabled={busy} aria-label={`修改记录：${e.at ? stamp(e.at) : "截图"}`} onClick={() => edit(e.id)}>修改</button>}{!readOnly && <DeleteRecord note={note} kind={e.type} id={e.id} onUpdate={onUpdate} onDeleted={() => { if (draft?.target === e.id) clear(); }}/>}</div></div>
-        {editing ? editor(e.id, e) : content(e)}
+        {editing ? editor(e.id, e) : content(e, true)}
       </li>;
     })}</ol>
     {!entries.length && !expanded && <div className="reading-log-empty">暂无随读记录</div>}

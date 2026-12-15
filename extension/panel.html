@@ -2,28 +2,32 @@
 <html lang="zh-CN" class="clips-desk-ui"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Clips</title><link rel="stylesheet" href="panel.css"><link rel="stylesheet" href="markdown.css"><link rel="stylesheet" href="desk-theme.css"></head>
 <body class="panel-page">
   <div id="demo-label" hidden>交互演示 · 不读取真实网页</div>
-  <header class="brandbar"><div class="brand"><img src="icons/32.png" alt=""><span>Clips</span></div><div class="header-actions"><button data-action="library" title="打开笔记库" aria-label="打开笔记库">↗</button><button data-action="settings" title="阅读设置" aria-label="阅读设置">⚙</button></div></header>
+  <header class="brandbar"><div class="brand"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m20 10-9.2 9.2A5.66 5.66 0 0 1 2.8 11.2L12 2a4 4 0 1 1 5.66 5.66l-9.2 9.2a2.34 2.34 0 0 1-3.3-3.3l8.8-8.8" transform="translate(0 1)"/></svg><span>Clips</span></div><div class="header-actions"><button data-action="library" title="打开笔记库" aria-label="打开笔记库"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4h7v7M20 4 10 14M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4"/></svg></button><button data-action="settings" title="阅读设置" aria-label="阅读设置"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></svg></button></div></header>
   <div id="connection" class="connection"></div>
   <div id="notice" class="notice" role="status" hidden></div>
   <aside id="record-context" class="record-context" role="status" aria-live="polite" hidden></aside>
   <main>
     <section id="page-card" class="page-card"></section>
-    <section id="reading-tools" aria-label="阅读工具"></section>
     <section id="quick-quotes" class="quick-quotes" aria-label="待保存的视频引用" hidden></section>
-    <div class="section-label"><span>当前笔记</span><button data-action="choose">切换笔记 <span>⌄</span></button></div>
+    <div class="section-label"><span id="note-context-label">当前笔记</span><button data-action="choose">切换笔记 <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></div>
     <section id="active-note"></section>
     <section id="note-tags" aria-label="笔记标签" hidden></section>
+    <section id="reading-tools" aria-label="阅读工具"></section>
     <section id="manual-summary" aria-label="核心摘要" hidden></section>
     <section id="youtube-reading" hidden></section>
     <section id="composer" hidden>
       <div id="save-target" class="save-target" hidden></div>
       <div id="pending-quote"></div>
-      <label for="thought">我的想法</label>
+      <div class="compose-tools">
+        <label for="thought">我的想法</label>
+        <button data-action="clip" class="quiet"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6c-3 2-5 5-5 9v3h6v-6H5m14-6c-3 2-5 5-5 9v3h6v-6h-5"/></svg>摘下选中文字</button>
+        <button data-action="image" class="quiet" title="可粘贴或拖入图片"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg>添加图片</button>
+        <input id="image-file" type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+      </div>
       <textarea id="thought" rows="4" maxlength="20000" placeholder="写下想法…" aria-describedby="image-paste-hint"></textarea>
       <div id="markdown-help"></div>
       <div id="draft-images" class="draft-images" aria-label="本条记录的图片" hidden></div>
       <p id="image-paste-hint" class="image-paste-hint">可粘贴或拖入图片</p>
-      <div class="compose-tools"><button data-action="clip" class="quiet">❝ 摘下选中文字</button><button data-action="image" class="quiet">＋ 添加图片</button><input id="image-file" type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif" hidden></div>
       <div class="compose-footer"><span id="draft-status"></span><button class="primary" data-action="save" title="⌘ / Ctrl + Enter 保存">保存记录</button></div>
     </section>
     <section id="entries"></section>
@@ -31,7 +35,7 @@
   <footer class="panel-footer"><span>Clips<span id="panel-version"></span></span></footer>
   <dialog id="save-context-dialog" aria-labelledby="save-context-title"></dialog>
   <dialog id="image-viewer"><div class="dialog-head"><h2>记录中的图片</h2><button data-action="close-dialog" aria-label="关闭图片">×</button></div><div id="image-viewer-body"></div></dialog>
-  <dialog id="chooser"><div class="dialog-head"><h2>切换笔记</h2><button data-action="close-dialog" aria-label="关闭">×</button></div><div id="note-options"></div></dialog>
+  <dialog id="chooser"><div class="dialog-head"><h2>切换笔记</h2><button data-action="close-dialog" aria-label="关闭">×</button></div><input id="note-search" type="search" aria-label="搜索笔记标题" placeholder="搜索笔记标题" autocomplete="off" autofocus><div id="note-options"></div><p id="note-no-match" class="hint" role="status" hidden>没有匹配的笔记</p></dialog>
   <dialog id="settings" aria-labelledby="reading-settings-title">
     <div class="dialog-head"><h2 id="reading-settings-title">阅读设置</h2><button data-action="close-dialog" aria-label="关闭阅读设置">×</button></div>
     <details class="settings-service" open>
