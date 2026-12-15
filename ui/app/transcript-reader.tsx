@@ -105,7 +105,7 @@ export default function TranscriptReader({ note, snapshotId, from, to, onClose, 
     <header className="reader-top">
       <button className="text-button reader-back" aria-label="关闭字幕" onClick={onClose}><ArrowLeft size={16}/>回到笔记</button>
       <div className="reader-identity">
-        <span className="mini-book"><NoteCover id={note.id} mini/></span>
+        <span className="mini-book"><NoteCover note={note} mini/></span>
         <span title={snapshot?.title || note.title}>{snapshot?.title || note.title}</span>
       </div>
       {snapshot && <div className="reader-top-actions">

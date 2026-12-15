@@ -38,8 +38,13 @@ test('reading rail shows a single target, filters by title, and preserves cross-
   await click('.summary-toggle');
   assert.equal($('#summary-body').hidden, false);
   assert.equal($('#summary-body strong').textContent, '结论');
+  const pinnedCover = $('#active-note canvas');
   index = 1;
   subscribe('page'); await flush();
+  assert.equal($('#active-note canvas'), pinnedCover, 'switching browser tabs preserves the pinned cover');
+  const startButton = $('#page-card button');
+  subscribe('page'); await flush();
+  assert.equal($('#page-card button'), startButton, 'repeated tab events do not rebuild the same page');
   assert.equal($('#record-context').hidden, false);
   assert.equal($('#save-target').classList.contains('context-target-warning'), true);
   assert.equal($('#page-card').hidden, false);

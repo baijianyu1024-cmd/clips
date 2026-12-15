@@ -374,7 +374,7 @@ export default function SourceReader({ note, initialUrl, initialSnapshotId, init
     <header className="reader-top">
       <button className="text-button reader-back" aria-label="关闭原文阅读" onClick={close} disabled={!!busy}><ArrowLeft size={16}/>回到笔记</button>
       <div className="reader-identity">
-        <span className="mini-book"><NoteCover id={note.id} mini/></span>
+        <span className="mini-book"><NoteCover note={note} mini/></span>
         <span title={content?.title || note.title}>{content?.title || note.title}</span>
       </div>
       <div className="reader-top-actions">
@@ -398,7 +398,7 @@ export default function SourceReader({ note, initialUrl, initialSnapshotId, init
     </div>}
     {toolsOpen && <div className={content ? "reader-management" : "reader-management is-empty"}>
       {!content && !busy && !manual && <div className="reader-empty">
-        <span className="mini-book"><NoteCover id={note.id}/></span>
+        <span className="mini-book"><NoteCover note={note}/></span>
         <h2>{note.title || "原文副本"}</h2>
         <p>{local || feishu ? "粘贴正文或导入文件，开始阅读。" : "解析链接、粘贴正文或导入文件，开始阅读。"}</p>
       </div>}

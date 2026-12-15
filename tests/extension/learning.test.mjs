@@ -103,3 +103,61 @@ test('ask from a book restricts the first request to that note and leaves the ge
  assert.match(root.querySelector('#learn-scope').textContent, /全部笔记/);
  dispose(); dom.window.close();
 });
+
+test('conversation desk limits cover choices, stages scope edits, and keeps cited fragments accessible', async t => {
+ const dom = new JSDOM('<div id="root"></div>', {url:'https://clips.local/learn'});
+ const {window}=dom,root=window.document.querySelector('#root'),$=selector=>root.querySelector(selector);
+ const flush=()=>new Promise(resolve=>setImmediate(resolve));
+ window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+ window.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new window.Event('close'));};
+ window.HTMLElement.prototype.scrollIntoView=function(){};
+ const titles=['已归档','<img src=x>','已删除','候读','文档乙','文档丙','文档丁'];
+ const notes=titles.map((title,i)=>({id:id(),title,status:i===3?'inbox':'read',archived:i===0,deletedAt:i===2?'2026-01-01':null}));
+ const target=notes[1],materials=[1,2].map(index=>({id:'m'+index,noteId:target.id,title:target.title,kind:'original',text:'片段'+index}));
+ let asked,chat;
+ const dispose=mountLearning(root,{
+   libraryURL:'library.html',noteURL:x=>'library.html?note='+x,
+   request:async ({path})=>path==='/api/notes'?{notes}:path.includes('?id=')?{chat}:{chats:chat?[chat]:[]},
+   run:async (action,input)=>{
+     if(action==='status')return {configured:true};
+     assert.equal(action,'ask');
+     asked=input;
+     chat={id:input.chatId,title:'测试',revision:1,materials,turns:[{id:input.turnId,question:input.question,scope:input.scope,
+       used:['m1','m2'],retrieved:['m1','m2'],answer:[{text:'结论',references:['m1','m2'],type:'evidence'}]}]};
+     return {chat};
+   },
+ });
+ t.after(()=>{dispose();window.close();});
+ await flush();
+ assert.deepEqual([...root.querySelectorAll('[data-pick-note]')].map(b=>b.dataset.pickNote),[target.id,notes[4].id,notes[5].id]);
+ assert.equal($('#learn-send').disabled,true);
+ $('[data-pick-note]').click();
+ assert.equal(root.querySelectorAll('[data-pick-note]').length,1);
+ assert.equal($('#learn-scope img'),null);
+ assert.ok($('#learn-scope').textContent.includes(target.title));
+ $('#learn-scope').click();
+ $('[data-action=all-notes]').click();
+ $('[data-close=learn-scope-dialog]').click();
+ $('[data-suggestion]').click();
+ assert.equal(asked,undefined);
+ assert.equal($('#learn-send').disabled,false);
+ $('#learn-send').click();
+ await flush();
+ assert.deepEqual(asked.scope,[target.id]);
+ assert.equal(root.querySelectorAll('.learn-citations a').length,1);
+ assert.equal($('.learn-citations a').getAttribute('href'),'library.html?note='+target.id);
+ assert.equal(root.querySelectorAll('[data-ref]').length,2);
+ $('[data-ref=m2]').click();
+ assert.equal($('.learn-material.highlight').id,'material-m2');
+ $('[data-close=learn-materials]').click();
+ $('.learn-header [data-action=new]').click();
+ await flush();
+ assert.equal(root.querySelectorAll('[data-pick-note]').length,3);
+ $('[data-action=history]').click();
+ assert.equal($('#learn-history-dialog').open,true);
+ $('[data-chat]').click();
+ await flush();
+ assert.equal($('#learn-history-dialog').open,false);
+ assert.ok($('#learn-scope').textContent.includes(target.title));
+ assert.equal($('.learn-question').textContent,asked.question);
+});

@@ -14,7 +14,8 @@ import { createTranscriptPanel } from "./transcript-panel.js";
 import { canonical, findNote, matches, startPageNote, timeLabel } from "./core.js";
 import { adapter, native } from "./adapter.js";
 import { installMarkdownEditors, isMarkdownFocused } from './markdown-editor.js';
-import { paintNoteCover } from "./cover-art.js";
+import { mountDeskCover, prepareDeskCovers } from "./desk-covers.js";
+import { savePageCover } from "./cover-save.js";
 import { createMetadataEditor } from './note-fields.js';
 
 const $ = selector => document.querySelector(selector);
@@ -35,6 +36,26 @@ let aiPreparation = 0, aiPreparing = false, draftVersion = 0, draftSaveState = "
 const contextPrompt = createSaveContextPrompt($("#save-context-dialog"));
 const active = () => notes.find(n => n.id === activeId && !n.deletedAt && !n.archived);
 const usablePage = () => isReadingPage(page);
+let releasePinnedCover;
+const attemptedCovers = new Set();
+function offerPageCover() {
+  const note = active();
+  if (!native || !connected || !storageTarget || targetChanged || !note || note.cover?.image ||
+      note.cover?.seed != null || page.status === "loading" || !matches(note,page.url)) return;
+  const target = {...page}, id = note.id;
+  const key = id + ":" + target.id + ":" + pageSequence;
+  if (attemptedCovers.has(key)) return;
+  attemptedCovers.add(key);
+  if (attemptedCovers.size > 60) attemptedCovers.delete(attemptedCovers.values().next().value);
+  const current = () => !targetChanged && id === activeId && page.id === target.id && page.url === target.url;
+  void savePageCover({page:target, id, current, notes:() => notes, request: req => adapter.cloud(req)})
+    .then(saved => {
+      if (!saved || !current() || (active()?.revision ?? Infinity) >= saved.revision) return;
+      upsert(saved);
+      releasePinnedCover?.();
+      releasePinnedCover = mountDeskCover($("#active-note canvas"), saved, {mini:true, resolveMedia:savedImageURL});
+    }).catch(() => {}); // Keep the illustration on network errors or a newer edit.
+}
 const upsert = note => { notes = [note, ...notes.filter(n => n.id !== note.id)]; pendingWrite("cachedNotes", notes); };
 const noteTags = createNoteTags({ root: $("#note-tags"), cloud: request => adapter.cloud(request), active, onSaved: note => { upsert(note); renderActive(); } });
 const recordEditor = createRecordEditor({ adapter, native, active, upsert, rerender: () => { renderActive(); renderEntries(); }, notice });
@@ -113,18 +134,22 @@ async function selectNote(id) {
   activeId = id; await adapter.write("activeNoteId", id);
   draft = (await adapter.read("draft:" + id)) || {};draftSaveState="已自动暂存";
   $("#thought").value = draft.thought || "";
-  await restoreImageDraft(); render();
+  await restoreImageDraft(); render(); offerPageCover();
 }
-async function refreshPage() {
+async function refreshPage(initial = false) {
   const seq = ++pageSequence, current = await adapter.page();
   if (seq !== pageSequence) return;
+  if (!initial && current.id === page.id && current.url === page.url &&
+      current.status === page.status && current.title === page.title) return;
   page = current;
   readingTools.pageChanged();
-  // This path intentionally cannot pin, create, or discard a note.
-  renderPage(); renderActive();
+  // Page changes affect the save warning, not the pinned note or its controls.
+  renderPage();
+  if (initial) renderActive();
+  else { renderRecordContext(); offerPageCover(); }
 }
 async function refreshNotes() {
-  try { const result = await adapter.cloud({}); notes = result.notes; if (result.tagState) noteTags.sync(result); await adapter.write("cachedNotes", notes); connected = true; render(); }
+  try { const result = await adapter.cloud({}); notes = result.notes; prepareDeskCovers(notes); if (result.tagState) noteTags.sync(result); await adapter.write("cachedNotes", notes); connected = true; render(); }
   catch (e) { connected = false; renderConnection(); throw e; }
 }
 function renderConnection() {
@@ -157,6 +182,7 @@ function renderActive() {
   noteTags.render();
   renderRecordContext();
   const heading = $("#active-note");
+  releasePinnedCover?.();
   $("#note-context-label").textContent = note ? "当前笔记" : "已有笔记";
   if (!note) {
     heading.replaceChildren();
@@ -179,7 +205,7 @@ function renderActive() {
       <div><button class="quiet" data-action="edit-metadata">编辑信息</button><button class="quiet danger" data-action="delete-note">删除笔记</button></div>
     </details>
   </div>`;
-  paintNoteCover(heading.querySelector("canvas"), note.id);
+  releasePinnedCover = mountDeskCover(heading.querySelector("canvas"), note, {mini:true, resolveMedia:savedImageURL});
 }
 document.addEventListener("click", event => {
   const menu = $(".note-more[open]");
@@ -442,7 +468,7 @@ async function showChooser() {
       for (const {target, isIntersecting} of items) {
         if (!isIntersecting) continue;
         observer.unobserve(target);
-        paintNoteCover(target.querySelector("canvas"), target.dataset.id);
+        mountDeskCover(target.querySelector("canvas"), notes.find(n => n.id === target.dataset.id), {mini:true, resolveMedia:savedImageURL});
       }
     }, {root: options});
     rows.forEach(row => observer.observe(row));
@@ -769,14 +795,14 @@ adapter.subscribe(type => {
 async function init() {
   $("#demo-label").hidden = native;
   if (native) storageTarget = await adapter.target();
-  notes = await adapter.read("cachedNotes") || [];
+  notes = await adapter.read("cachedNotes") || []; prepareDeskCovers(notes);
   activeId = await adapter.read("activeNoteId");
   draft = activeId ? await adapter.read("draft:" + activeId) || {} : {};draftSaveState="已自动暂存";
   $("#thought").value = draft.thought || "";
-  await refreshPage();
+  await refreshPage(true);
   if (!native || storageTarget) { try { await refreshNotes(); } catch (e) { notice(e.message, true); } } else renderConnection();
   if (await adapter.pending()) notice("有一段右键暂存的摘录。开始笔记后，点「摘下选中文字」加入草稿。");
-  await restoreImageDraft(); render();
+  await restoreImageDraft(); render(); offerPageCover();
   await renderQuickQuotes();
   if (native && new URL(location.href).searchParams.has('settings')) await showSettings();
   if (native) { adapter.youtubeEntry().catch(() => {}); await consumeRecordEdit(); }

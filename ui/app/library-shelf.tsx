@@ -6,6 +6,7 @@ import { kinds, type Note } from "./model";
 import type { LibraryRecord } from "./library-records";
 import { formatPublicationMonth } from "./publication-month";
 import NoteCover from "./note-cover";
+import { useChangeCover } from "./cover-button";
 import { lastPassage } from "./reading-bookmark";
 import "./library-desk-shelf.css";
 
@@ -84,7 +85,7 @@ function ReadingBook({ note, last, count, stamp, onOpen }: {
   const excerpt = clip?.text.trim();
   const videoLabel = video != null && Math.floor(video / 60) + ":" + String(Math.floor(video % 60)).padStart(2, "0");
   return <button type="button" className="reading-book" aria-label={`继续阅读《${title}》`} onClick={() => onOpen(note, clip?.id)}>
-    <span className="book-art"><NoteCover id={note.id}/>
+    <span className="book-art"><NoteCover note={note}/>
       <span className="book-ribbon"/>
       {excerpt && <span className="book-peek"><span>{excerpt.slice(0, 220)}</span></span>}
     </span>
@@ -118,6 +119,7 @@ export default function LibraryShelf({ notes, records, section, limit, onOpen, o
     window.addEventListener("storage", readLastOpened);
     return () => window.removeEventListener("storage", readLastOpened);
   }, [section]);
+  const changeCover = useChangeCover();
   const [menuId, setMenuId] = useState<string | null>(null);
   const activeCard = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -165,7 +167,7 @@ export default function LibraryShelf({ notes, records, section, limit, onOpen, o
           onKeyDown={event => { if (event.key === "Escape" && active) closeActions(); }}>
           {reading ? <ReadingBook note={note} count={count} last={lastId === note.id} stamp={stamp} onOpen={openFromShelf}/> :
             <button type="button" className="finished-book" onClick={() => openFromShelf(note)} aria-label={`打开《${title}》`}>
-              <span className="mini-book"><NoteCover id={note.id} mini/></span>
+              <span className="mini-book"><NoteCover note={note} mini/></span>
               <span className="finished-title" title={title + "\n" + description}>{title}</span>
               <span className="finished-count" title={count + " 条记录"}>{count > 0 && <><MessageSquareText size={14}/>{count}</>}</span>
               <time title={stats.get(note.id)?.latest ? "最近记录" : "收藏于"} dateTime={stamp}>{activityLabel(stamp)}</time>
@@ -181,6 +183,7 @@ export default function LibraryShelf({ notes, records, section, limit, onOpen, o
           {active && <div id={`shelf-actions-${note.id}`} className="shelf-actions" role="group" aria-label={`《${title}》快捷操作`}>
             {reading && <button type="button" disabled={busy} onClick={() => { closeActions(); onStar(note); }}>{note.starred ? "取消星标" : "添加星标"}</button>}
             <button type="button" className="shelf-edit" onClick={() => { closeActions(); onEdit(note); }}>编辑基础信息</button>
+            <button type="button" disabled={busy} onClick={() => { closeActions(); changeCover(note); }}>更换封面</button>
             <button type="button" className="shelf-delete" onClick={() => { closeActions(); onDelete(note); }}>删除</button>
           </div>}
         </article>;

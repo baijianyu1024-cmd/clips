@@ -14,6 +14,11 @@ export const sourceSchema = z.object({
   label: z.string().trim().max(100),
 });
 export const imageSchema = z.object({ key: z.string().regex(/^[a-f0-9]{64}\/[a-f0-9-]{36}\.(png|jpg|webp|gif)$/), name: z.string().max(200), createdAt: dateString.optional() });
+export const coverSchema = z.object({
+  image: imageSchema.optional(),
+  hash: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  seed: z.number().int().min(0).max(0xffffffff).optional(),
+}).strict().refine(c => !c.hash || !!c.image, "封面图片缺失。");
 export const clipSchema = z.object({
   id: z.string().uuid(), text: z.string().trim().max(20000), thought: z.string().trim().max(20000),
   sourceUrl: z.union([sourceSchema.shape.url, z.literal("")]).default(""), sourceTitle: z.string().max(200), createdAt: dateString,
@@ -64,6 +69,7 @@ export const metadataSchema = fieldsSchema.pick({ title: true, sources: true, ki
 export const noteChangesSchema = metadataSchema.partial().extend({ title: z.string().trim().min(1).max(200).optional(), core_summary: z.string().trim().max(40000).optional() }).strict().refine(v => Object.keys(v).length > 0, "请选择需要修改的字段。");
 export const recordTargetSchema = z.object({ kind: z.enum(["clip", "legacy", "image", "review", "ai", "core"]), id: z.string().min(1).max(500) }).strict();
 export const noteSchema = fieldsSchema.extend({
+  cover: coverSchema.optional(),
   transcripts: z.array(transcriptMetaSchema).max(30).optional(),
   legacyRecordImages: z.array(imageSchema).max(30).optional(),
   coreSummary: coreSummarySchema.nullable().default(null),
