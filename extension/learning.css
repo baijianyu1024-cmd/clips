@@ -89,7 +89,8 @@
 .learn-suggest button + button { border-top: 1px solid #edf1ed; border-radius: 0; }
 .learn-suggest button:hover { background: var(--learn-light); }
 .learn-suggest svg { flex: none; width: 13px; color: var(--learn-muted); }
-.learn-turns { flex: 0 1 auto; min-height: 72px; overflow: auto; margin-bottom: 14px; padding-block: clamp(16px, 6dvh, 55px) 22px; }
+/* Only the conversation scrolls. Hidden on the start screen, it reserves no space there. */
+.learn-turns { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; margin-bottom: 14px; padding-block: clamp(16px, 6dvh, 55px) 22px; }
 .learn-turn + .learn-turn, .learn-turn + #learn-pending { margin-top: 32px; padding-top: 22px; border-top: 1px solid var(--learn-line); }
 .learn-question {
   max-width: 90%; width: fit-content; margin: 0 0 24px auto; padding: 12px 18px;

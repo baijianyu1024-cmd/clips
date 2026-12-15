@@ -2,6 +2,12 @@
 
 按版本倒序记录已发布的功能、改进、修复与升级事项。日期采用 GitHub Release 发布日期。安装包见 [GitHub Releases](https://github.com/baijianyu1024-cmd/clips/releases)，更新步骤见 [README](README.md#更新)。
 
+## [0.20.1](https://github.com/baijianyu1024-cmd/clips/releases/tag/v0.20.1) · 2026-12-15
+
+发出第一条消息后，输入框固定在对话区底部。检索笔记、生成回答和翻看历史消息时，只有消息列表滚动。新对话保留居中的输入框和提示问题。
+
+更新时，将安装包解压并覆盖到原插件目录，在 Chrome 扩展管理页点击「重新加载」，再刷新对话页。无需更新 Agent 连接器。
+
 ## [0.20.0](https://github.com/baijianyu1024-cmd/clips/releases/tag/v0.20.0) · 2026-12-15
 
 - **文章封面**　用侧栏开始笔记或回到正在记录的原网页时，Clips 会尝试获取封面、正文头图或视频缩略图。图片重复或无法读取时，自动选用插画。在书架「更多」里可以更换封面，也能恢复已保存的原图。
