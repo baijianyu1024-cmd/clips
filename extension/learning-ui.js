@@ -1,8 +1,12 @@
 import {renderMarkdown} from './markdown.js';
+import {mountDeskCover,prepareDeskCovers} from './desk-covers.js';
 import {kindNames} from './learning-retrieval.js';
 import {attachMarkdownEditor} from './markdown-editor.js';
 import {createDraftStore,browserDraftStorage} from './draft-store.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const icon=path=>`<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+const noteTitle=n=>n.title||(n.thought||n.summary||'').split('\n')[0].slice(0,80)||n.sources?.[0]?.label||n.sources?.[0]?.url||'图片笔记';
+
 export function mountLearning(root,api){
  let initialScope = !api.chatId ? new URLSearchParams(root.ownerDocument.defaultView?.location.search || '').get('scope') : null;
  if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(initialScope || ''))initialScope=null;
@@ -10,32 +14,119 @@ export function mountLearning(root,api){
  const drafts=createDraftStore(api.draftStorage||browserDraftStorage(root.ownerDocument.defaultView));
  let previewKey='',restoreId=0,previewRevision=0,questionRevision=0;
  const $=q=>root.querySelector(q),noteURL=id=>api.noteURL(id),number=id=>(chat?.materials.findIndex(m=>m.id===id)??-1)+1;
- root.innerHTML=`<div class="learn-shell"><main class="learn-main"><header class="learn-header"><h1 id="learn-title">新对话</h1><div class="learn-header-actions"><button data-action="resume-preview" hidden>笔记预览</button><button data-action="scope" id="learn-scope">全部笔记 ▾</button><button data-action="history" aria-label="对话历史" aria-haspopup="dialog" aria-controls="learn-history-dialog" aria-expanded="false">历史</button><a class="learn-add" href="${esc((api.libraryURL || '/') + '?new=1')}" aria-label="新建笔记" title="新建笔记"><span aria-hidden="true">＋</span><span>新建笔记</span></a></div></header><div id="learn-notice" role="status" hidden></div><div id="learn-turns" class="learn-turns" aria-live="polite"></div><form id="learn-form" class="learn-composer"><label class="learn-sr" for="learn-question">问题</label><textarea id="learn-question" rows="2" maxlength="4000" placeholder="输入问题"></textarea><div><span class="learn-muted" id="learn-progress"></span><button class="learn-primary" type="submit" id="learn-send">发送 ↑</button></div></form></main><aside class="learn-history-panel" aria-label="对话历史"><header><h2>对话历史</h2><button data-action="history-close" aria-label="关闭历史">×</button></header><button class="learn-primary" data-action="new">＋ 新对话</button><div id="learn-history"></div><button class="learn-settings" data-action="settings">阅读设置</button></aside></div><dialog class="learn-history-dialog" id="learn-history-dialog" aria-label="对话历史"></dialog><dialog id="learn-image-dialog" class="learn-dialog learn-image-dialog"><header><h2>参考图片</h2><button data-close="learn-image-dialog" aria-label="关闭图片">×</button></header><img alt="参考材料图片"></dialog>
+ root.innerHTML=`<div class="learn-shell"><main class="learn-main">
+   <header class="learn-header">
+     <h1>对话</h1><span id="learn-title"></span>
+     <div class="learn-header-actions">
+       <button data-action="resume-preview" hidden aria-label="笔记预览" title="笔记预览">${icon('M5 3h14v18H5zM9 8h6M9 12h6M9 16h3')}<span>笔记预览</span></button>
+       <button data-action="history" aria-label="历史对话" title="历史对话" aria-haspopup="dialog" aria-controls="learn-history-dialog" aria-expanded="false">${icon('M3 4v5h5M3 9a9 9 0 1 1 0 6M12 7v5l3 2')}<span>历史对话</span></button>
+       <button class="learn-primary" data-action="new">${icon('M4 12h16M12 4v16')}新对话</button>
+     </div>
+   </header>
+   <div id="learn-notice" role="status" hidden></div>
+   <div class="learn-body">
+     <div id="learn-turns" class="learn-turns" aria-live="polite" hidden></div>
+     <div class="learn-fan" hidden></div>
+     <form id="learn-form" class="learn-composer">
+       <label class="learn-sr" for="learn-question">问题</label>
+       <textarea id="learn-question" rows="2" maxlength="4000" placeholder="输入问题…"></textarea>
+       <div class="learn-controls">
+         <button type="button" data-action="scope" id="learn-scope" aria-haspopup="dialog" aria-controls="learn-scope-dialog">${icon('M4 3v18M9 5v16M14 5v16M17 5l5 16')}<span>全部笔记</span>${icon('M6 9l6 6 6-6')}</button>
+         <span class="learn-muted" id="learn-progress" role="status"></span>
+         <button class="learn-primary" type="submit" id="learn-send" aria-label="发送" title="发送" disabled>${icon('M12 20V4M4 12l8-8 8 8')}</button>
+       </div>
+     </form>
+     <div class="learn-suggest"></div>
+   </div>
+ </main></div>
+ <dialog class="learn-history-dialog" id="learn-history-dialog" aria-label="历史对话">
+   <aside class="learn-history-panel"><header><h2>历史对话</h2><button data-action="history-close" aria-label="关闭历史">×</button></header>
+     <div id="learn-history"></div>
+     <a class="learn-add" href="${esc((api.libraryURL || '/') + '?new=1')}">${icon('M4 12h16M12 4v16')}新建笔记</a>
+     <button class="learn-settings" data-action="settings">阅读设置</button>
+   </aside>
+ </dialog>
+ <dialog id="learn-image-dialog" class="learn-dialog learn-image-dialog"><header><h2>参考图片</h2><button data-close="learn-image-dialog" aria-label="关闭图片">×</button></header><img alt="参考材料图片"></dialog>
  <dialog class="learn-dialog" id="learn-materials" aria-labelledby="learn-material-title"><header><h2 id="learn-material-title">参考材料</h2><button data-close="learn-materials" aria-label="关闭材料">×</button></header><div class="learn-material-tabs" role="tablist"><button role="tab" data-material-tab="used">本轮参考</button><button role="tab" data-material-tab="all">全部检索</button></div><p class="learn-muted" id="learn-material-caption"></p><div id="learn-material-content"></div></dialog>
  <dialog class="learn-dialog" id="learn-scope-dialog" aria-labelledby="learn-scope-title"><header><h2 id="learn-scope-title">笔记范围</h2><button data-close="learn-scope-dialog" aria-label="关闭范围">×</button></header><p class="learn-muted">留空时检索全部笔记，选择仅对后续回答生效。</p><input id="learn-note-search" type="search" placeholder="搜索笔记标题" aria-label="搜索笔记标题"><div id="learn-note-options"></div><footer><button data-action="all-notes">全部笔记</button><button class="learn-primary" data-action="scope-done">完成</button></footer></dialog>
  <dialog class="learn-dialog" id="learn-save-dialog" aria-labelledby="learn-save-title"><header><h2 id="learn-save-title">笔记预览</h2><button data-close="learn-save-dialog" aria-label="关闭预览">×</button></header><div id="learn-save-choice"><button data-action="draft-round">只整理这一轮</button><button data-action="draft-chat">整理整段对话</button></div><form id="learn-save-form" hidden><label>标题<input id="learn-draft-title" maxlength="200" required></label><label for="learn-draft-body">正文</label><textarea id="learn-draft-body" maxlength="40000" rows="10" required></textarea><footer><span id="learn-save-status" role="status"></span><button type="button" data-action="redraft">重新整理</button><button class="learn-primary" type="submit">保存笔记</button></footer></form><p id="learn-draft-status" role="status"></p></dialog>`;
  const notice=(text,error=false)=>{if(destroyed)return;$('#learn-notice').hidden=!text;$('#learn-notice').textContent=text;$('#learn-notice').classList.toggle('learn-error',error);};
- function setBusy(value,label='正在检索并整理回答…'){busy=value;$('#learn-question').disabled=value;$('#learn-send').disabled=value;root.querySelectorAll('[data-action="new"],[data-chat],[data-action="save"],[data-action="scope"]').forEach(b=>b.disabled=value);$('#learn-progress').textContent=value?label:'';}
- function history(){ $('#learn-history').innerHTML=chats.map(c=>`<button data-chat="${c.id}" class="${c.id===chat?.id?'active':''}" ${c.id===chat?.id?'aria-current="page"':''} title="${esc(c.title)}">${esc(c.title)}</button>`).join('')||'<p class="learn-muted">暂无对话</p>'; }
- // The same history list sits in the right column on desktop and a modal on narrow screens.
- const historyDialog=$('#learn-history-dialog'), historyPanel=$('.learn-history-panel'), historyToggle=$('[data-action="history"]');
+ const question=$('#learn-question'),historyDialog=$('#learn-history-dialog'),historyToggle=$('[data-action="history"]');
+ let editingScope=[],loaded=false;
+ const notesById=new Map();
+ const coverDisposers=new Set(),resolveMedia=api.libraryURL==='library.html'?api.image:undefined;
+ function clearCovers(){
+   for(const cleanup of coverDisposers)cleanup();
+   coverDisposers.clear();
+ }
+ function mountCovers(container,mini){
+   for(const canvas of container.querySelectorAll('canvas[data-cover]')){
+     const note=notesById.get(canvas.dataset.cover);
+     if(note)coverDisposers.add(mountDeskCover(canvas,note,{mini,lazy:mini,resolveMedia}));
+   }
+ }
+ function updateSend(){$('#learn-send').disabled=busy||!question.value.trim();}
+ function setBusy(value,label='正在检索并整理回答…'){
+   busy=value;question.disabled=value;updateSend();
+   root.querySelectorAll('[data-action="new"],[data-chat],[data-action="save"],[data-action="scope"],[data-action="resume-preview"]').forEach(b=>b.disabled=value);
+   $('#learn-progress').textContent=value?label:'';
+ }
+ function history(){
+   $('#learn-history').innerHTML=chats.map(c=>`<button data-chat="${esc(c.id)}" ${busy?'disabled':''} class="${c.id===chat?.id?'active':''}" ${c.id===chat?.id?'aria-current="page"':''} title="${esc(c.title)}">${esc(c.title)}</button>`).join('')||'<p class="learn-muted">暂无对话</p>';
+ }
  function openHistory(){
    if(historyDialog.open)return;
-   historyDialog.append(historyPanel);
    historyDialog.showModal();
    historyToggle.setAttribute('aria-expanded','true');
  }
  function closeHistory(){if(historyDialog.open)historyDialog.close();}
- historyDialog.onclose=()=>{
-   $('.learn-shell')?.append(historyPanel);
-   historyToggle.setAttribute('aria-expanded','false');
- };
- historyDialog.onclick=e=>{
-   if(e.target===historyDialog)closeHistory();
- };
- const wide=root.ownerDocument.defaultView?.matchMedia?.('(min-width: 1101px)');
- const closeWide=()=>{if(wide?.matches)closeHistory();};
- wide?.addEventListener('change',closeWide);
+ historyDialog.onclose=()=>historyToggle.setAttribute('aria-expanded','false');
+ historyDialog.onclick=e=>{if(e.target===historyDialog)closeHistory();};
+
+ function renderDesk(){
+   const active=Boolean(chat?.turns.length||pending);
+   const selection=scope.length?scope.map(id=>notesById.get(id)).filter(Boolean):notes;
+   const single=scope.length===1&&selection[0],count=scope.length?`已选 ${scope.length} 篇`:'全部笔记';
+   const label=single?noteTitle(single):count;
+   $('#learn-scope span').innerHTML=single?`<span class="learn-sr">${count}，</span>${esc(label)}`:esc(label);
+   $('#learn-scope').title='选择笔记范围 · '+label;
+   const fan=$('.learn-fan'),suggestions=$('.learn-suggest');
+   $('.learn-body').classList.toggle('learn-start',!active);
+   $('#learn-turns').hidden=!active;
+   suggestions.hidden=active||!loaded;
+   fan.hidden=active||(loaded&&!selection.length);
+   fan.replaceChildren();
+   if(active||!loaded){suggestions.replaceChildren();return;}
+   fan.innerHTML=selection.slice(0,3).map(n=>{
+     const title=esc('仅就这篇提问 · '+noteTitle(n));
+     return `<button data-pick-note="${esc(n.id)}" aria-label="${title}" title="${title}"><canvas data-cover="${esc(n.id)}" aria-hidden="true"></canvas></button>`;
+   }).join('');
+   mountCovers(fan,false);
+   const prompts=scope.length?['提炼这部分笔记的核心观点','找出我当时的想法和疑问','有哪些值得继续追问的地方？']:
+     [notes.some(n=>/agent/i.test(n.title))?'对比笔记中的 Agent 架构与适用场景':'找出最近几篇笔记的共同主题','梳理我对同一主题的观点变化','基于我的笔记，生成一份分享提纲'];
+   suggestions.innerHTML=prompts.map(q=>`<button data-suggestion="${esc(q)}"><span>${esc(q)}</span>${icon('M6 18L18 6M6 6h12v12')}</button>`).join('');
+ }
+ function citations(turn){
+   const ids=new Set(turn.answer.flatMap(p=>p.references)),seen=new Set(),links=[];
+   for(const m of chat.materials){
+     const n=notesById.get(m.noteId);
+     if(!n||!ids.has(m.id)||seen.has(n.id))continue;
+     seen.add(n.id);
+     const title=esc(noteTitle(n));
+     links.push(`<a href="${esc(noteURL(n.id))}" target="_blank" rel="noopener" title="${title}">
+       <canvas data-cover="${esc(n.id)}" aria-hidden="true"></canvas>
+       <span><span>${title}</span><small>${esc(n.tags?.[0]||kindNames[m.kind])}</small></span>
+     </a>`);
+   }
+   return links.length?`<div class="learn-citations">${links.join('')}</div>`:'';
+ }
+ function changeScope(next){
+   scope=next;
+   requestId=null;
+   if(!chat?.turns.length)clearCovers();
+   renderDesk();
+   question.focus();
+ }
  const imageCache=new Map();
  const imageURL=key=>{if(!imageCache.has(key))imageCache.set(key,Promise.resolve().then(()=>api.image(key)).catch(e=>{imageCache.delete(key);throw e;}));return imageCache.get(key);};
  function loadAnswerImages(){for(const image of root.querySelectorAll('[data-answer-image]'))imageURL(image.dataset.answerImage).then(src=>{if(image.isConnected)image.src=src;}).catch(()=>{image.alt='图片暂时无法读取，点击重试';});}
@@ -47,13 +138,52 @@ export function mountLearning(root,api){
  }
  function render(forceScroll=false){
    const log=$('#learn-turns'),nearBottom=log.scrollHeight-log.scrollTop-log.clientHeight<80,scroll=log.scrollTop;
-   $('#learn-title').textContent=chat?.title||'新对话';history();
-   log.innerHTML=chat?.turns.length||pending?(chat?.turns||[]).map((t,index)=>`<section class="learn-turn" id="turn-${t.id}"><div class="learn-question">${esc(t.question)}</div><div class="learn-answer"><div class="learn-answer-head"><b>Clips</b><button data-action="materials" data-turn="${t.id}">查看材料 · ${t.used.length} 段 ↗</button></div>${paragraphsHTML(t.answer,t.id,chat.materials)}${t.warnings?.length?`<p class="learn-muted learn-warning">${esc(t.warnings.join(' '))}</p>`:''}<footer><button data-action="save" data-turn="${t.id}">整理成笔记</button><span class="learn-muted">${index+1} / 20 轮</span></footer></div></section>`).join('')+(pending?`<section class="learn-turn" id="turn-${pending.id}"><div class="learn-question">${esc(pending.question)}</div><div class="learn-answer" aria-busy="true"><div class="learn-answer-head"><b>Clips</b></div>${paragraphsHTML(pending.answer||[],pending.id,pending.materials||[])}<p class="learn-muted learn-pending" role="status">${esc(pending.status||'正在检索笔记…')}</p></div></section>`:''):`<div class="learn-empty"><div>${['对比笔记中的 Agent 架构与适用场景','梳理我对 Agent 的观点变化','基于我的笔记，生成一份分享提纲'].map(q=>`<button data-suggestion="${esc(q)}">${q} ↗</button>`).join('')}</div></div>`;
+   // Preserve previously mounted covers while the current answer streams.
+   if(!pending||!$('#learn-pending')){
+     clearCovers();
+     renderDesk();
+     $('#learn-title').textContent=chat?.turns.length?chat.title:'';
+     $('#learn-title').title=$('#learn-title').textContent;
+     history();
+     log.innerHTML=(chat?.turns||[]).map((t,index)=>`
+       <section class="learn-turn" id="turn-${esc(t.id)}">
+         <div class="learn-question">${esc(t.question)}</div>
+         <div class="learn-answer">
+           <div class="learn-answer-head">
+             <b>Clips</b>
+             <button data-action="materials" data-turn="${esc(t.id)}">查看材料 · ${t.used.length} 段 ↗</button>
+           </div>
+           ${paragraphsHTML(t.answer,t.id,chat.materials)}
+           ${t.warnings?.length?`<p class="learn-muted learn-warning">${esc(t.warnings.join(' '))}</p>`:''}
+           ${citations(t)}
+           <footer>
+             <button data-action="save" data-turn="${esc(t.id)}">整理成笔记</button>
+             <span class="learn-muted">${index+1} / 20 轮</span>
+           </footer>
+         </div>
+       </section>`).join('');
+     mountCovers(log,true);
+     if(pending)log.insertAdjacentHTML('beforeend','<div id="learn-pending"></div>');
+   }
+   if(pending)$('#learn-pending').innerHTML=`<section class="learn-turn" id="turn-${pending.id}"><div class="learn-question">${esc(pending.question)}</div><div class="learn-answer" aria-busy="true"><div class="learn-answer-head"><b>Clips</b></div>${paragraphsHTML(pending.answer||[],pending.id,pending.materials||[])}<p class="learn-muted learn-pending" role="status">${esc(pending.status||'正在检索笔记…')}</p></div></section>`;
    log.scrollTop=forceScroll||nearBottom?log.scrollHeight:scroll;loadAnswerImages();
    if(busy)root.querySelectorAll('[data-chat],[data-action="save"]').forEach(b=>b.disabled=true);
+   updateSend();
  }
- async function refreshList(){chats=(await api.request({path:'/api/learning'})).chats;history();}
- async function openChat(id){if(busy)return;notice('');const data=await api.request({path:'/api/learning?id='+id});if(!data.chat)throw new Error('对话不存在。');chat=data.chat;scope=chat.turns.at(-1)?.scope||[];$('#learn-scope').textContent=scope.length?`已选 ${scope.length} 篇 ▾`:'全部笔记 ▾';requestId=null;$('#learn-question').value='';render();closeHistory();api.setChat?.(id);await restoreTemporary();}
+ async function refreshList(){chats=(await api.request({path:'/api/learning'})).chats;if(!destroyed)history();}
+ async function openChat(id){
+   if(busy)return;
+   notice('');setBusy(true,'正在打开对话…');
+   try{
+     const data=await api.request({path:'/api/learning?id='+encodeURIComponent(id)});
+     if(destroyed)return;
+     if(!data.chat)throw new Error('对话不存在。');
+     chat=data.chat;scope=chat.turns.at(-1)?.scope||[];
+     $('.learn-body').hidden=false;
+     requestId=null;question.value='';render(true);api.setChat?.(id);
+   }finally{if(!destroyed){setBusy(false);closeHistory();}}
+   if(!destroyed)await restoreTemporary();
+ }
  async function materials(turnId,focus){
    materialTurn=chat.turns.find(t=>t.id===turnId);if(!materialTurn)return;
    if(focus)materialTab='used';
@@ -67,8 +197,8 @@ export function mountLearning(root,api){
    if(focus)$('#material-'+focus)?.scrollIntoView({block:'center'});else modal.scrollTop=0;
    for(const image of modal.querySelectorAll('[data-material-image]'))imageURL(image.dataset.materialImage).then(src=>{if(image.isConnected)image.src=src;}).catch(()=>{image.alt='图片文件暂时无法读取';});
  }
- function renderScopes(){const q=$('#learn-note-search').value.toLowerCase();$('#learn-note-options').innerHTML=notes.filter(n=>n.title.toLowerCase().includes(q)).map(n=>`<label><input type="checkbox" value="${n.id}" ${scope.includes(n.id)?'checked':''}>${esc(n.title)}</label>`).join('');}
- const questionKey=()=>`learning-question:${chat?.id || (initialScope ? 'note:'+initialScope : 'new')}`;
+ function renderScopes(){const q=$('#learn-note-search').value.toLowerCase();$('#learn-note-options').innerHTML=notes.filter(n=>noteTitle(n).toLowerCase().includes(q)).map(n=>`<label><input type="checkbox" value="${esc(n.id)}" ${editingScope.includes(n.id)?'checked':''}>${esc(noteTitle(n))}</label>`).join('')||'<p class="learn-muted">没有匹配的笔记</p>';}
+ const questionKey=()=>`learning-question:${chat?.turns.length ? chat.id : (initialScope ? 'note:'+initialScope : 'new')}`;
  function previewButton(){ $('[data-action="resume-preview"]').hidden=!draft; }
  async function restoreTemporary(){
    const seq=++restoreId,chatId=chat?.id,qKey=questionKey(),initial=$('#learn-question').value,inputRevision=questionRevision;
@@ -78,7 +208,7 @@ export function mountLearning(root,api){
      const [saved,question]=await Promise.all([previewKey?drafts.load(previewKey):null,drafts.load(qKey)]);
      if(destroyed||seq!==restoreId)return;
      if(saved&&saved.chatId===chatId&&typeof saved.title==='string'&&typeof saved.text==='string'&&Array.isArray(saved.turnIds)&&saved.id){draft=saved;previewButton();}
-     if(typeof question==='string'&&!initial&&$('#learn-question').value===initial&&inputRevision===questionRevision&&!busy){$('#learn-question').value=question;$('#learn-progress').textContent=question?'已自动暂存':'';}
+     if(typeof question==='string'&&!initial&&$('#learn-question').value===initial&&inputRevision===questionRevision&&!busy){$('#learn-question').value=question;updateSend();$('#learn-progress').textContent=question?'已自动暂存':'';}
    }catch{if(!destroyed&&seq===restoreId)notice('暂存内容读取失败，请稍后重试。',true);}
  }
  async function keepQuestion(){
@@ -134,20 +264,29 @@ export function mountLearning(root,api){
    if(b.dataset.chat)return await openChat(b.dataset.chat);
    if(b.dataset.ref)return await materials(b.dataset.turn,b.dataset.ref);
    if(b.dataset.materialTab){materialTab=b.dataset.materialTab;return await materials(materialTurn.id);}
-   if(b.dataset.suggestion){$('#learn-question').value=b.dataset.suggestion;++questionRevision;void keepQuestion();$('#learn-question').focus();return;}
-   if(b.dataset.action==='new'){if(busy)return;initialScope=null;scope=[];$('#learn-scope').textContent='全部笔记 ▾';chat=null;pending=null;requestId=null;$('#learn-question').value='';render();closeHistory();api.setChat?.('');await restoreTemporary();}
-   if(b.dataset.action==='scope'){renderScopes();$('#learn-scope-dialog').showModal();}
-   if(b.dataset.action==='all-notes'){scope=[];renderScopes();}
-   if(b.dataset.action==='scope-done'){$('#learn-scope-dialog').close();$('#learn-scope').textContent=scope.length?`已选 ${scope.length} 篇 ▾`:'全部笔记 ▾';}
+   if(b.dataset.pickNote){changeScope([b.dataset.pickNote]);return;}
+   if(b.dataset.suggestion){question.value=b.dataset.suggestion;editQuestion();question.focus();return;}
+   if(b.dataset.action==='new'){
+     if(busy)return;
+     initialScope=null;scope=[];chat=null;pending=null;requestId=null;question.value='';
+     render();closeHistory();api.setChat?.('');question.focus();await restoreTemporary();
+   }
+   if(b.dataset.action==='scope'){
+     editingScope=[...scope];$('#learn-note-search').value='';renderScopes();
+     $('#learn-scope-dialog').showModal();
+   }
+   if(b.dataset.action==='all-notes'){editingScope=[];renderScopes();}
+   if(b.dataset.action==='scope-done'){$('#learn-scope-dialog').close();changeScope(editingScope);}
    if(b.dataset.action==='materials'){materialTab='used';await materials(b.dataset.turn);}
    if(!busy&&(b.dataset.action==='save'||b.dataset.action==='resume-preview'))await openSave(b.dataset.turn);
    if(b.dataset.action==='redraft'){if(busy)return;$('#learn-save-choice').hidden=false;$('#learn-save-form').hidden=true;}
    if(!busy&&(b.dataset.action==='draft-round'||b.dataset.action==='draft-chat'))await makeDraft(b.dataset.action==='draft-chat');
-   if(b.dataset.action==='settings')await api.settings();
+   if(b.dataset.action==='settings'){closeHistory();await api.settings();}
  }catch(e){notice(e.message,true);}};
  root.addEventListener('click',click);$('#learn-form').addEventListener('submit',submit);
- $('#learn-note-search').oninput=renderScopes;$('#learn-note-options').onchange=e=>{scope=e.target.checked?[...new Set([...scope,e.target.value])]:scope.filter(id=>id!==e.target.value);};
- $('#learn-question').oninput=()=>{requestId=null;++questionRevision;void keepQuestion();};
+ $('#learn-note-search').oninput=renderScopes;$('#learn-note-options').onchange=e=>{editingScope=e.target.checked?[...new Set([...editingScope,e.target.value])]:editingScope.filter(id=>id!==e.target.value);};
+ function editQuestion(){requestId=null;++questionRevision;updateSend();void keepQuestion();}
+ question.oninput=editQuestion;
  $('#learn-draft-title').oninput=$('#learn-draft-body').oninput=()=>{if(!busy)void keepPreview();};$('#learn-question').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#learn-form').requestSubmit();}};
  $('#learn-save-form').onsubmit=async e=>{e.preventDefault();if(busy||!draft)return;setBusy(true,'正在保存笔记…');
    const current=draft,key=previewKey;++previewRevision;current.title=$('#learn-draft-title').value;current.text=$('#learn-draft-body').value;
@@ -160,8 +299,37 @@ export function mountLearning(root,api){
    finally{if(!destroyed){$('#learn-draft-title').readOnly=$('#learn-draft-body').readOnly=!draft;setBusy(false);}}
  };
 
- if(initialScope)$('#learn-scope').textContent='已选 1 篇 ▾';
  render();
- (async()=>{try{const [{notes:list}]=await Promise.all([api.request({path:'/api/notes'}),refreshList()]);notes=list.filter(n=>!n.deletedAt&&!n.archived&&n.status!=='inbox');if(api.chatId)await openChat(api.chatId);else await restoreTemporary();const status=await api.run('status');if(!status.configured)notice('先在阅读设置中配置 DeepSeek，再开始提问。');}catch(e){notice(e.message,true);}})();
- return ()=>{destroyed=true;editor?.destroy();wide?.removeEventListener('change',closeWide);root.removeEventListener('click',click);root.innerHTML='';};
+ $('#learn-scope').disabled=true;
+ if(api.chatId){$('.learn-body').hidden=true;setBusy(true,'');}
+ (async()=>{
+   try{
+     const [{notes:list}]=await Promise.all([api.request({path:'/api/notes'}),refreshList()]);
+     if(destroyed)return;
+     loaded=true;
+     prepareDeskCovers(list);
+     notes=list.filter(n=>!n.deletedAt&&!n.archived&&n.status!=='inbox');
+     for(const n of notes)notesById.set(n.id,n);
+     $('#learn-scope').disabled=false;
+     if(api.chatId){
+       setBusy(false);
+       await openChat(api.chatId);
+     }
+     else if(!chat){render();await restoreTemporary();}
+     if(destroyed)return;
+     const status=await api.run('status');
+     if(!destroyed&&!status.configured){
+       notice('请先配置 DeepSeek。');
+       $('#learn-notice').insertAdjacentHTML('beforeend','<button data-action="settings">阅读设置</button>');
+     }
+   }catch(e){
+     if(destroyed)return;
+     if($('.learn-body').hidden){
+       $('.learn-body').hidden=false;
+       setBusy(false);render();
+     }
+     notice(e.message,true);
+   }
+ })();
+ return ()=>{destroyed=true;clearCovers();editor?.destroy();root.removeEventListener('click',click);root.innerHTML='';};
 }

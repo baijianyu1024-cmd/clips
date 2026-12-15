@@ -15,3 +15,8 @@ export function MediaImage(props:ImgHTMLAttributes<HTMLImageElement>){
  useEffect(()=>{if(!local)return;let current=true;runtime.media!(input).then(src=>{if(current)setResolved({input,src,error:false});}).catch(()=>{if(current)setResolved({input,src:'',error:true});});return()=>{current=false;};},[input,local]);
  return <img {...props} src={local?(resolved.input===input?resolved.src||undefined:undefined):props.src} alt={local&&resolved.input===input&&resolved.error?(props.alt||'图片')+'（暂不可用）':props.alt}/>;
 }
+
+export const resolveCoverMedia = (key: string) => {
+  const url = "/api/media?key=" + encodeURIComponent(key);
+  return runtime.media ? runtime.media(url) : url;
+};

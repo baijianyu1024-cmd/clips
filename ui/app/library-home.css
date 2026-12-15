@@ -46,6 +46,31 @@
 }
 .library-desk .library-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
 .library-desk .library-search button { display: grid; place-items: center; padding: 0 2px; }
+.shelf-home .library-tabs .record-controls {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  margin-left: auto;
+  min-width: 0;
+}
+.shelf-home .library-tabs .record-controls .record-count {
+  white-space: nowrap;
+  padding-inline: 0;
+  font-variant-numeric: tabular-nums;
+}
+.shelf-home .library-tabs .record-controls button {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  margin-left: 5px;
+}
+.shelf-home .library-tabs .record-controls button:hover { color: var(--accent); }
+@container library-home (max-width: 355px) {
+  .shelf-home .library-tabs:has(.record-controls) { gap: 8px; flex-wrap: wrap; }
+  .shelf-home .library-tabs:has(.record-controls) button { font-size: 13px; }
+  .shelf-home .library-tabs .record-controls button { margin-left: 0; }
+  .shelf-home .library-tabs .record-controls .record-count { font-size: 11px; }
+}
 .library-desk .record-filters {
   display: flex;
   align-items: center;

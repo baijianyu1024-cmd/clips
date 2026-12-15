@@ -19,6 +19,8 @@ import ReadingQueue from "./reading-queue";
 import { ReflectionForm } from "./reflection-form";
 import "./library.css";
 import NoteCover from "./note-cover";
+import { CoverProvider, CoverButton } from "./cover-button";
+import { prepareDeskCovers } from "@/extension/desk-covers.js";
 import { rememberPassage } from "./reading-bookmark";
 import "./reading-spread.css";
 import { linkKey } from "@/lib/links";
@@ -90,7 +92,7 @@ export default function Notebook({ reconcileOnOpen = true }: { reconcileOnOpen?:
   const searchRef = useRef<HTMLInputElement>(null);
   const [returnTo, setReturnTo] = useState<RecordReturn | null>(null);
   const refresh = useCallback(async () => {
-    try { let data = await api(); if (reconcileOnOpen && queueDuplicates(data.notes).length) data = await api({ action: "reconcile_queue" }, "POST"); setTagState(data.tagState); setNotes(current => data.notes.map(note => current.find(n => n.id === note.id && n.revision > note.revision) || note)); setError(""); }
+    try { let data = await api(); if (reconcileOnOpen && queueDuplicates(data.notes).length) data = await api({ action: "reconcile_queue" }, "POST"); prepareDeskCovers(data.notes); setTagState(data.tagState); setNotes(current => data.notes.map(note => current.find(n => n.id === note.id && n.revision > note.revision) || note)); setError(""); }
     catch (e) { setError((e as Error).message); }
     finally { setLoading(false); }
   }, [reconcileOnOpen]);
@@ -282,7 +284,11 @@ export default function Notebook({ reconcileOnOpen = true }: { reconcileOnOpen?:
   const position = detail && sequence ? sequence.indexOf(detail.id) : -1;
   const nextId = position >= 0 ? sequence?.[position + 1] : undefined;
   const next = nextId && filtered.find(n => n.id === nextId);
-  return <div className={detail ? "app-shell library-desk-shell reading-layout" : "app-shell library-desk-shell"}>
+  return <CoverProvider save={async (note,cover) => {
+    const {note: updated} = await api({id:note.id, revision:note.revision, action:"set_cover", cover}, "PATCH");
+    setNotes(current => current.map(n => n.id === updated.id && n.revision <= updated.revision ? updated : n));
+    return updated;
+  }}><div className={detail ? "app-shell library-desk-shell reading-layout" : "app-shell library-desk-shell"}>
     {sidebar}
     <main className="workspace library-workspace">
       {error && <div className="error-banner" role="alert"><span>{error}</span><button onClick={refresh}>刷新列表</button><button className="icon-button" aria-label="关闭提示" onClick={() => setError("")}><X size={16}/></button></div>}
@@ -328,7 +334,7 @@ export default function Notebook({ reconcileOnOpen = true }: { reconcileOnOpen?:
     {dataDialog && <DataDialog notes={notes} onClose={() => setDataDialog(false)} onRefresh={refresh} notify={setToast}/>}
     {tagManager && <TagManager initial={tagState} selected={tag} onClose={() => setTagManager(false)} onFilter={editor ? undefined : filterTag} onChange={applyTagChange}/>}
     {toast && <div className="toast" role="status"><Check size={16}/>{toast}</div>}
-  </div>;
+  </div></CoverProvider>;
 }
 
 function ReadingLocation({ title }: { title: string }) {
@@ -372,7 +378,7 @@ function NoteDetail({ note, initialClipId, onUpdate, onStart, busy, initialWrite
     rememberPassage(note.id, id);
   }, [note.id]);
   const Icon = icons[note.kind];
-  return <article className="note-detail"><div className="detail-toolbar"><span className="detail-kind"><span className="mini-book"><NoteCover id={note.id} mini/></span><Icon size={15}/>{kinds[note.kind]}<span>·</span>记录于 {longDate(note.createdAt)}</span><div className="detail-actions">{note.status === "read" && !note.deletedAt && !note.archived && <button className="text-button add-understanding" onClick={() => { setWriteRequested(true); document.getElementById(`reflection-section-${note.id}`)?.scrollIntoView({ behavior: "auto", block: "start" }); }}><Plus size={14}/>补充理解</button>}{note.deletedAt ? <button className="secondary compact" disabled={busy} onClick={() => onAction("restore")}><RotateCcw size={15}/>恢复</button> : <><button className={`icon-button ${note.starred ? "star-filled" : ""}`} disabled={busy} onClick={() => onAction("star")} aria-label={note.starred ? "取消星标" : "添加星标"}><Star size={18}/></button><button className="icon-button" onClick={onEdit} aria-label="编辑基础信息" title="编辑基础信息" disabled={note.archived}><Pencil size={17}/></button><details className="more-menu"><summary className="icon-button" aria-label="更多操作"><MoreHorizontal size={20}/></summary><div><button disabled={busy || note.archived} onClick={() => onAction(note.status === "read" ? "continue_reading" : "read")}><CheckCheck size={15}/>{note.status !== "read" ? "标记读完" : "继续阅读"}</button><button disabled={busy} onClick={() => onAction("archive")}><Archive size={15}/>{note.archived ? "取消归档" : "归档笔记"}</button><button className="danger" disabled={busy} onClick={() => onAction("trash")}><Trash2 size={15}/>删除笔记</button></div></details></>}</div></div>
+  return <article className="note-detail"><div className="detail-toolbar"><span className="detail-kind"><span className="mini-book">{note.deletedAt || note.archived ? <NoteCover note={note} mini/> : <CoverButton note={note}/>}</span><Icon size={15}/>{kinds[note.kind]}<span>·</span>记录于 {longDate(note.createdAt)}</span><div className="detail-actions">{note.status === "read" && !note.deletedAt && !note.archived && <button className="text-button add-understanding" onClick={() => { setWriteRequested(true); document.getElementById(`reflection-section-${note.id}`)?.scrollIntoView({ behavior: "auto", block: "start" }); }}><Plus size={14}/>补充理解</button>}{note.deletedAt ? <button className="secondary compact" disabled={busy} onClick={() => onAction("restore")}><RotateCcw size={15}/>恢复</button> : <><button className={`icon-button ${note.starred ? "star-filled" : ""}`} disabled={busy} onClick={() => onAction("star")} aria-label={note.starred ? "取消星标" : "添加星标"}><Star size={18}/></button><button className="icon-button" onClick={onEdit} aria-label="编辑基础信息" title="编辑基础信息" disabled={note.archived}><Pencil size={17}/></button><details className="more-menu"><summary className="icon-button" aria-label="更多操作"><MoreHorizontal size={20}/></summary><div><button disabled={busy || note.archived} onClick={() => onAction(note.status === "read" ? "continue_reading" : "read")}><CheckCheck size={15}/>{note.status !== "read" ? "标记读完" : "继续阅读"}</button><button disabled={busy} onClick={() => onAction("archive")}><Archive size={15}/>{note.archived ? "取消归档" : "归档笔记"}</button><button className="danger" disabled={busy} onClick={() => onAction("trash")}><Trash2 size={15}/>删除笔记</button></div></details></>}</div></div>
     <div className="detail-content"><h2 className="note-title">{titleOf(note)}</h2><div className="note-metadata"><div className="detail-tags">{note.status === "reading" && <span className="pill reading-pill">正在读</span>}{note.status === "inbox" && <span className="pill inbox-pill">待阅读</span>}{note.status === "read" && <span className="pill read-pill">已读完</span>}{note.tags.map(t => <button className="tag" onClick={() => onTag(t)} key={t}># {t}</button>)}</div>
       {note.published ? <p className="publication-stamp">发布于 {formatPublicationMonth(note.published) || note.published}</p> : !note.deletedAt && !note.archived && <button className="text-button publication-stamp" onClick={onEdit}>补充发布时间</button>}</div>
       {note.sources.length > 0 && <section className="note-sources" aria-label="来源"><button className="text-button" onClick={() => setReader({clipId: focused})}><BookOpen size={14}/>阅读原文副本</button><div className="source-list">{note.sources.map((s, i) => <a key={i} href={s.url} title={s.url} target="_blank" rel="noopener noreferrer"><Link2 size={15}/><span>{s.label || domain(s.url)}<small>{s.url}</small></span><ExternalLink size={13}/></a>)}</div></section>}

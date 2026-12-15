@@ -4,7 +4,7 @@ import RecordFeed from "./library-record-feed";
 import Markdown, { MarkdownHelp, MarkdownTextarea } from "./markdown";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDownUp, Check, Loader2, Plus, Search, SlidersHorizontal, Star, X } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, ArrowDownUp, Check, Loader2, Plus, Search, SlidersHorizontal, Star, X } from "lucide-react";
 import { kinds, type Note } from "./model";
 import { libraryRecords, matchesRecord, recordFilters, recordHasContent, type RecordFilter, type LibraryRecord } from "./library-records";
 import ReadingTimeline from "./reading-timeline";
@@ -15,7 +15,7 @@ import ReviewHistory from "./review-history";
 import "./library-home.css";
 import "./reading-shelf.css";
 
-export type RecordReturn = { key: string; limit: number; offset: number; filter: RecordFilter };
+export type RecordReturn = { key: string; limit: number; offset: number; oldestFirst: boolean; filter: RecordFilter };
 type LibraryMode = "records" | "notes";
 type LibraryView = { mode: LibraryMode; filter: RecordFilter };
 
@@ -46,13 +46,18 @@ const imageUrl = (key: string) => `/api/media?key=${encodeURIComponent(key)}`;
 export default function LibraryHome({searchRef, ...p}: Props) {
   const [{ mode, filter }, setView] = useState(() => initialView(p.returnTo));
   const [reversed, setReversed] = useState(false);
+  const [oldestFirst, setOldestFirst] = useState(p.returnTo?.oldestFirst ?? false);
   const [editing, setEditing] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<string | null>(null);
   const documentRef = useRef<HTMLDivElement>(null);
   const sourceNotes = mode === "records" ? p.recordNotes : p.notes;
   const rows = useMemo(() => libraryRecords(sourceNotes), [sourceNotes]);
-  const matching = useMemo(() => mode === "records" ? rows.filter(r => recordHasContent(r, filter) && matchesRecord(r, p.query)) : [], [mode, rows, filter, p.query]);
-  const pageKey = JSON.stringify([p.query, p.kind, p.tag, p.status, p.starred, mode, filter]);
+  const matching = useMemo(() => {
+    if (mode !== "records") return [];
+    const matches = rows.filter(r => recordHasContent(r, filter) && matchesRecord(r, p.query));
+    return oldestFirst ? matches.reverse() : matches;
+  }, [mode, rows, filter, p.query, oldestFirst]);
+  const pageKey = JSON.stringify([p.query, p.kind, p.tag, p.status, p.starred, mode, filter, oldestFirst]);
   const [page, setPage] = useState(() => ({ key: pageKey, limit: p.returnTo?.limit ?? 60 }));
   const limit = page.limit;
   if (page.key !== pageKey) setPage({ key: pageKey, limit: 60 });
@@ -86,7 +91,7 @@ export default function LibraryHome({searchRef, ...p}: Props) {
   }
   function openFromFeed(row: LibraryRecord) {
     const element = findRecord(row.key);
-    if (element) p.onReturnChange({ key: row.key, limit, offset: element.getBoundingClientRect().top, filter });
+    if (element) p.onReturnChange({ key: row.key, limit, offset: element.getBoundingClientRect().top, oldestFirst, filter });
     window.scrollTo(0, 0);
     p.onOpen(row.note, row.type === "clip" || row.type === "legacy" || row.type === "image" ? row.id : undefined);
   }
@@ -102,17 +107,24 @@ export default function LibraryHome({searchRef, ...p}: Props) {
     </label>
     <ShelfFilters kind={p.kind} onKind={p.onKind} status={p.status} onStatus={p.onStatus} starred={p.starred} onStarred={p.onStarred}/>
   </div>;
+  const recordSortLabel = oldestFirst ? "最近记录在前" : "最早记录在前";
   const sortLabel = reversed ? "最近记录在前" : "最早记录在前";
   return <section className="library-home library-desk shelf-home" aria-label="笔记库">
     <DeskHeader title={p.tag ? `# ${p.tag}` : p.starred ? "星标" : "笔记库"} navigation={p.navigation} onRefresh={p.onRefresh} onCreate={p.onCreate}
-      tools={tools} count={p.query || p.tag || p.kind || p.status !== "all" ? (mode === "notes" ? `${p.notes.length} 篇` : `${matching.length} 条记录`) : undefined}/>
-    <LibraryShelf {...shelf} section="reading" limit={p.notes.length}/>
+      tools={tools} count={mode === "notes" && (p.query || p.tag || p.kind || p.status !== "all") ? `${p.notes.length} 篇` : undefined}/>
+    {mode === "notes" && <LibraryShelf {...shelf} section="reading" limit={p.notes.length}/>}
     <div className="library-tabs" role="group" aria-label="笔记库视图">
       <button aria-pressed={mode === "notes"} onClick={() => choose("notes")}>{p.status === "reading" ? "按篇笔记" : "已读完"}</button>
       <button aria-pressed={mode === "records"} onClick={() => choose("records")}>全部记录</button>
       {mode === "notes" && p.notes.length - readingCount > 1 &&
         <button type="button" className="shelf-sort" title={sortLabel} aria-label={sortLabel} onClick={() => setReversed(v => !v)}><ArrowDownUp size={15}/></button>}
-      {mode === "records" && <span className="record-count">{matching.length} 条记录</span>}
+      {mode === "records" && <div className="record-controls">
+        <span className="record-count">{matching.length} 条记录</span>
+        {matching.length > 1 && <button type="button" title={recordSortLabel} aria-label={recordSortLabel}
+          onClick={() => setOldestFirst(v => !v)}>
+          {oldestFirst ? <ArrowUpNarrowWide size={16}/> : <ArrowDownWideNarrow size={16}/>}
+        </button>}
+      </div>}
     </div>
     {mode === "records" && <div className="record-filters" role="group" aria-label="记录内容">
       {(Object.keys(recordFilters) as RecordFilter[]).map(value =>
@@ -120,7 +132,7 @@ export default function LibraryHome({searchRef, ...p}: Props) {
           onClick={() => choose("records", value)}>{recordFilters[value]}</button>)}
     </div>}
     <div ref={documentRef} className="library-document">
-      {mode === "records" ? <RecordFeed records={matching.slice(0, limit)} onOpen={openFromFeed}
+      {mode === "records" ? <RecordFeed records={matching.slice(0, limit)} onOpen={openFromFeed} busy={p.busy} onStar={p.onStar}
         onUpdate={p.onUpdate} editing={editing} onEdit={setEditing} onPreview={setLightbox}
         renderEditor={r => <RecordEditor record={r} onUpdate={p.onUpdate} onClose={() => setEditing(null)} onPreview={setLightbox}/>}/> : <LibraryShelf {...shelf} section="read" reversed={reversed}/>}
       {(mode === "records" ? !matching.length : !p.notes.length) && <div className="library-empty">

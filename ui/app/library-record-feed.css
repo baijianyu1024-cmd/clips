@@ -1,73 +1,98 @@
 .library-desk .record-feed {
-  --body: system-ui, "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
-  --record-leading: 1.6875;
+  --cover-width: clamp(96px, 12.7cqi, 144px);
+  --cover-space: calc(var(--cover-width) + clamp(17px, 2.5cqi, 30px));
   width: 100%;
   font-family: var(--body);
 }
-
-.record-feed .record-day + .record-day { margin-top: 20px; }
-
+.record-feed .record-day + .record-day { margin-top: 30px; }
 .record-feed .record-day-heading {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 0 0 8px;
+  gap: 13px;
+  margin: 0 0 21px;
   color: var(--ink);
-  font: 600 14px/22px var(--body);
+  font: 600 14px/24px var(--body);
   letter-spacing: normal;
   font-variant-numeric: tabular-nums;
 }
+.record-feed .record-day-heading small { color: var(--muted); font: 400 12px/18px var(--body); }
+.record-feed .record-day-heading::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 
-.record-feed .record-day-heading::after {
-  content: "";
-  flex: 1;
-  border-top: 1px solid var(--line);
-}
-
-.record-feed .record-day-entries { min-width: 0; }
 .record-feed .library-record {
   min-width: 0;
-  padding: 15px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 0;
+  margin-left: var(--cover-space);
+  border: 0;
   scroll-margin-block: 20px;
 }
-.record-feed .library-record:first-child { padding-top: 0; }
-.record-feed .library-record:last-child { padding-bottom: 0; border-bottom: 0; }
-
-.record-feed .record-heading,
-.record-feed .record-origin {
+.record-feed .library-record + .library-record {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  margin-top: 17px;
+}
+.record-feed .library-record + [data-continuation=true] { padding-top: 11px; }
+.record-feed .record-heading { position: relative; margin-bottom: 8px; }
+.record-feed .record-cover {
+  position: absolute;
+  left: calc(-1 * var(--cover-space));
+  top: 3px;
+  width: var(--cover-width);
+  aspect-ratio: 1.65;
+  border-radius: 3px 7px 7px 3px;
+  box-shadow: 0 1px white, 0 2px #bcc3b9, 0 3px #faf8ee, 0 4px #c9cdc6, 0 7px 10px -5px #213d3640;
+}
+.record-feed .record-cover button { border-radius: inherit; overflow: hidden; }
+.record-feed .record-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px #17332616;
+  background: linear-gradient(90deg,#1b281c25,transparent 1.8%,#fff4 3%,#1b281c27 4%,transparent 6%);
+}
+.record-feed .record-origin { display: flex; align-items: center; gap: 8px; }
+.record-feed .record-origin .book-star { margin-left: auto; }
+.record-feed .library-source { min-width: 0; max-width: 100%; padding: 0; }
+.record-feed .record-origin .library-source { color: var(--ink); font: 600 16px/1.5 var(--body); letter-spacing: -.01em; }
+.record-feed .record-origin .library-source span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.record-feed .library-source:is(:hover,:focus-visible) { color: var(--accent); }
+.record-feed .record-meta,
+.record-feed .record-meta .library-source {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 2px 12px;
+  gap: 8px;
+  min-height: 18px;
   color: var(--muted);
   font: 400 12px/18px var(--body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.record-feed .record-heading { margin-bottom: 5px; }
-.record-feed .record-kind { font-weight: 500; color: var(--accent); }
-.record-feed .record-heading time { font-variant-numeric: tabular-nums; }
-.record-feed .record-actions {
-  display: flex;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: 4px;
-  max-width: 100%;
-  margin-left: auto;
+.record-feed .record-meta .library-source { min-height: 26px; }
+.record-feed .record-kind { font-weight: 550; color: var(--accent); }
+.record-feed .record-meta :is(time, .record-tag, .content-published)::before {
+  content: "";
+  display: inline-block;
+  height: 3px;
+  width: 3px;
+  border-radius: 50%;
+  background: #bcc9c1;
+  vertical-align: middle;
+  margin-right: 8px;
 }
-.record-feed .record-actions button {
-  min-height: 28px;
-  padding: 2px 5px;
-  font: inherit;
-}
-.record-feed .record-actions .library-edit { color: var(--muted); }
-.record-feed .record-actions button:hover { text-decoration: underline; text-underline-offset: 3px; }
-@media (hover: hover) and (pointer: fine) {
-  .record-feed .library-record:not(:hover):not(:focus-within) .record-actions:not(:has([role="alert"])) { opacity: 0; }
-}
+.record-feed .record-tag { min-width: 0; max-width: 16em; overflow: hidden; text-overflow: ellipsis; }
 
-.record-feed .record-text {
+.record-feed .record-text, .record-feed .record-quote {
   min-width: 0;
-  font: 400 16px/var(--record-leading) var(--body);
+  max-width: 66em;
+  font: 400 15px/1.85 var(--body);
+  color: var(--ink);
 }
 .record-feed .record-text > div { display: flow-root; }
 .record-feed .record-text [data-clamp="true"] > p:last-child {
@@ -76,47 +101,20 @@
   -webkit-line-clamp: 3;
   overflow: hidden;
 }
-.record-feed .record-text .library-copy {
-  color: var(--ink);
-  font: inherit;
-  text-wrap: wrap;
-  letter-spacing: normal;
-}
-.record-feed .library-expand,
-.record-feed .record-quotation > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 26px;
-  margin: 1px 0 0;
-  padding: 0;
-  color: var(--accent);
-  font: 500 12px/18px var(--body);
-  cursor: pointer;
-}
-.record-feed .record-quotation { margin-top: 3px; }
-.record-feed .library-expand[aria-expanded=true] svg { transform: rotate(180deg); }
-.record-feed .record-quotation > summary { list-style: none; }
-.record-feed .record-quotation > summary::-webkit-details-marker { display: none; }
-.record-feed .record-quotation:not([open]) > summary svg { transform: rotate(-90deg); }
-.record-feed .record-quotation > blockquote {
-  margin: 2px 0 6px;
-  padding: 1px 0 1px 12px;
+.record-feed .record-quote, .record-feed .record-text[data-excerpt=true] {
+  margin: 10px 0 0;
+  padding: 9px 15px;
   border: 0;
-  border-left: 2px solid var(--line);
-  background: transparent;
-  color: var(--muted);
+  border-left: 2px solid #adc6b8;
+  background: #f6f8f5;
+  color: #3b5148;
+  font-family: "Songti SC", STSong, serif;
 }
-.record-feed .record-quotation .library-copy { font: 400 14px/24px var(--body); }
+.record-feed .record-quote[hidden] { display: none; }
+.record-feed :is(.record-text,.record-quote) .library-copy { color: inherit; font: inherit; text-wrap: wrap; letter-spacing: normal; }
 .record-feed .record-translation { margin-top: 6px; }
 .record-feed .record-translation > small { display: block; color: var(--muted); font: 400 12px/18px var(--body); }
-
-.record-feed .record-thumbnails {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 7px;
-}
+.record-feed .record-thumbnails { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 7px; }
 .record-feed .record-thumbnails button {
   display: grid;
   place-items: center;
@@ -130,28 +128,67 @@
   background: white;
   cursor: zoom-in;
 }
+.record-feed .record-thumbnails button:only-child { width: min(360px, 100%); height: auto; }
 .record-feed .record-thumbnails img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.record-feed .record-thumbnails button:only-child img { height: auto; max-height: 220px; }
 
-.record-feed .record-origin { gap: 3px 10px; margin-top: 7px; }
-.record-feed .library-source {
+.record-feed .record-links { display: flex; align-items: center; flex-wrap: wrap; gap: 0 18px; margin-top: 6px; }
+.record-feed .record-links > :is(a,button), .record-feed .record-actions button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 25px;
+  gap: 4px;
+  min-height: 28px;
   padding: 0;
-  color: var(--muted);
-  font: 400 13px/19px var(--body);
+  margin: 0;
+  font: 500 12.5px/18px var(--body);
+  white-space: nowrap;
 }
-.record-feed .library-source:is(:hover,:focus-visible) { color: var(--accent); }
-.record-feed .library-source svg { flex: none; }
-.record-feed .library-source span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.record-feed .record-links > :is(a,button) { color: var(--accent); text-decoration: none; }
+.record-feed .library-expand[aria-expanded=true] svg { transform: rotate(180deg); }
+.record-feed .record-quotation[aria-expanded=false] svg { transform: rotate(-90deg); }
+.record-feed .record-actions {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  max-width: 100%;
+  margin-left: auto;
+  overflow-wrap: anywhere;
+}
+.record-feed .record-actions .library-edit { color: var(--muted); }
+.record-feed .record-links > :is(a,button):hover, .record-feed .record-actions button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .record-feed .library-record:not(:hover):not(:focus-within) .record-actions:not(:has([role="alert"])) { opacity: 0; }
+}
 
+@container library-home (max-width: 655px) {
+  .library-desk .record-feed { --cover-width: clamp(54px, 17.5cqi, 82px); --cover-space: calc(var(--cover-width) + 12px); }
+  .record-feed .library-record { margin-left: 0; }
+  .record-feed .record-heading:has(.record-cover) {
+    margin-left: var(--cover-space);
+    min-height: calc(var(--cover-width) / 1.65 + 5px);
+  }
+  .record-feed .record-origin .library-source { font-size: 14px; }
+  .record-feed .record-origin .library-source span { -webkit-line-clamp: 1; }
+  .record-feed .record-meta { gap: 6px; font-size: 11px; }
+  .record-feed .record-meta :is(time, .record-tag)::before { margin-right: 6px; }
+  .record-feed .record-links { column-gap: 12px; }
+}
+@container library-home (max-width: 430px) {
+  .record-feed .content-published { display: none; }
+}
 @media (pointer: coarse) {
-  .record-feed .record-actions button,
-  .record-feed .record-quotation > summary,
-  .record-feed .library-expand,
-  .record-feed .library-source { min-height: 44px; }
-  .record-feed .record-actions button { min-width: 44px; }
+  .record-feed .record-links > :is(a,button), .record-feed .record-actions button,
+  .record-feed .record-meta .library-source { min-height: 44px; }
+  .record-feed .record-actions button { min-width: 44px; justify-content: center; }
+  .record-feed .record-actions { gap: 2px; }
+  @container library-home (max-width: 340px) {
+    .record-feed .record-links { column-gap: 7px; }
+    .record-feed .record-links > :is(a,button) { font-size: 12px; gap: 2px; }
+    .record-feed .record-actions button { min-width: 36px; }
+  }
 }

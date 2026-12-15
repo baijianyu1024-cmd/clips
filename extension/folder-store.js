@@ -1,4 +1,5 @@
 import { removeContent, applyNoteChanges } from './record-actions.js';
+import { validateCover, nextCover } from './cover-state.js';
 import { findNote } from './core.js';
 import { retireQueueDuplicates } from './queue-links.js';
 import { canonical, createFields } from './core.js';
@@ -42,6 +43,7 @@ function validateLibrary(data) {
   for (const n of data.notes) {
     if (!uuid(n?.id) || ids.has(n.id) || typeof n.title !== 'string' || !Array.isArray(n.clips) || !Array.isArray(n.sources) || !Array.isArray(n.tags) || !Number.isInteger(n.revision)) throw new Error('笔记数据不完整，已停止写入。请从备份恢复。');
     if (n.clips.some(c=>!uuid(c?.id)||typeof c.text!=='string'||typeof c.thought!=='string') || n.sources.some(s=>typeof s?.url!=='string') || n.tags.some(t=>typeof t!=='string')) throw new Error('笔记记录格式损坏，已停止写入。');
+    if (n.cover !== undefined) validateCover(n.cover);
     ids.add(n.id);
   }
   return data;
@@ -74,7 +76,8 @@ function tagsState(data) { return { revision:data.tagRevision || 0, tags:allTags
 export function mutateLocalNote(current, body) {
   if (current.revision !== body.revision) conflict();
   let n = noteDefaults(structuredClone(current)); const action = body.action;
-  if (['edit_metadata','edit_record','remove_image','edit_image_record','edit_review','edit_ai_summary','tag','start_reading','add_clip','add_ai_summary','position','status','add_image'].includes(action)&&(n.deletedAt||n.archived)) throw new Error('请先恢复笔记，再修改。');
+  if (['set_cover','edit_metadata','edit_record','remove_image','edit_image_record','edit_review','edit_ai_summary','tag','start_reading','add_clip','add_ai_summary','position','status','add_image'].includes(action)&&(n.deletedAt||n.archived)) throw new Error('请先恢复笔记，再修改。');
+  if (action === 'set_cover') return { ...current, revision: current.revision + 1, cover: nextCover(current.cover, body.cover) };
   if(n.status==='inbox'&&['add_clip','add_ai_summary','position','add_image'].includes(action))n.status='reading';
   if (action === 'remove_content') n = removeContent(n, body.target);
   else if (action === 'update_note') n = applyNoteChanges(n, body.changes);
@@ -162,7 +165,7 @@ export function createFolderRepository(root, id, lock = task => task()) {
     validateLibrary(data);
     const prefix = await sha256(id);
     for (const n of data.notes) {
-      const images=[...(n.images||[]),...(n.legacyRecordImages||[]),...(n.coreSummary?.images||[]),...(n.coreSummaryHistory||[]).flatMap(s=>s.images||[]),...n.clips.flatMap(c=>c.images||[])];
+      const images=[...(n.cover?.image ? [n.cover.image] : []),...(n.images||[]),...(n.legacyRecordImages||[]),...(n.coreSummary?.images||[]),...(n.coreSummaryHistory||[]).flatMap(s=>s.images||[]),...n.clips.flatMap(c=>c.images||[])];
       for (const image of images) {
         if(!new RegExp(`^${prefix}/[a-f0-9-]{36}\\.(png|jpg|webp|gif)$`).test(image?.key)) throw new Error('图片不属于当前资料库。请重新添加图片。');
         await fileAt(root,'images/'+image.key);
@@ -329,14 +332,15 @@ export function createFolderRepository(root, id, lock = task => task()) {
         }
         if(body.action) throw new Error('不支持这个笔记操作。');
         const found=data.notes.find(n=>n.id===body.id); if(found) return {note:found};
-        const note=blankNote(body.id,body.fields);
+        const fields={...body.fields}; delete fields.cover;
+        const note=blankNote(body.id,fields);
         data.notes.unshift(note);
         if(note.status!=='inbox') data.notes=retireQueueDuplicates(data.notes); await commit(data,old); return {note};
       }
       if(method!=='PATCH') throw new Error('不支持的保存方式。');
       const index=data.notes.findIndex(n=>n.id===body.id); if(index<0) throw new Error('笔记不存在。');
       const note=mutateLocalNote(data.notes[index],body); data.notes[index]=note;
-      if(!note.deletedAt&&!note.archived&&note.status!=="inbox") data.notes=retireQueueDuplicates(data.notes);
+      if(body.action!=="set_cover"&&!note.deletedAt&&!note.archived&&note.status!=="inbox") data.notes=retireQueueDuplicates(data.notes);
       await commit(data,old); return {note};
     });
   }
