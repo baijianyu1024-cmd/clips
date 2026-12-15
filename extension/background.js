@@ -59,10 +59,10 @@ export async function cloudRequest(request, selected) {
   throw new Error('请先选择本地资料库文件夹。');
 }
 
-async function capture(tabId, mode) {
+async function capture(tabId, mode, pageUrl) {
   if (!Number.isInteger(tabId) || !["selection", "body", "position", "material"].includes(mode)) throw new Error("请先选择要记录的网页。");
   try {
-    if (mode === "material") return await captureMaterial(tabId);
+    if (mode === "material") return await captureMaterial(tabId, chrome, undefined, pageUrl);
     const result = await chrome.scripting.executeScript({ target: { tabId }, func: readPageContent, args: [mode] });
     return result[0].result;
   } catch (error) { if (/切换/.test(error.message)) throw error; throw new Error("请回到文章标签页，点一次浏览器工具栏的 Clips 图标，授权读取这篇内容。浏览器设置页、PDF 阅读器和部分内嵌视频不支持读取。"); }
@@ -187,9 +187,15 @@ async function dispatch(message,onProgress) {
   if (message.type === "YOUTUBE_SEEK") return seekYoutube(message.videoId, message.time, message.windowId);
   if (message.type === "CLOUD") return cloud(message.request);
   if (message.type === "CAPTURE") {
-    const result = await capture(message.tabId, message.mode);
-    if (["body","material"].includes(message.mode)) try { return await retainMaterial(result,{storage,request:cloud}); } catch { return {...result,reason:(result.reason||"")+" 本次原文未能留存，后续对话暂不能使用这份新材料。"}; }
-    return result;
+    const result = await capture(message.tabId, message.mode, message.pageUrl);
+    // Only a deliberate material read bound to a note at the start can write.
+    if (message.mode !== "material" || !message.noteId || !message.pageUrl) return result;
+    try {
+      return await retainMaterial(result, { storage, request: cloud, noteId: message.noteId });
+    } catch (error) {
+      if (/切换/.test(error.message)) throw error;
+      return { ...result, retained: false, retentionWarning: "本次原文未保存，后续对话无法引用这份新材料。" };
+    }
   }
   if (message.type === "CONFIG_GET") { const { config, key, remember } = await getConfig(); return { ...config, configured: !!key, remember }; }
   if (message.type === "CONFIG_SAVE") return saveConfig(message.input);

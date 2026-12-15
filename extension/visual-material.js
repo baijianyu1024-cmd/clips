@@ -39,17 +39,32 @@ export async function imageForAI(dataUrl, label, rect = null, viewport = null) {
 const samePage = (a, b) => String(a).split("#")[0] === String(b).split("#")[0];
 // Called only by an explicit AI action. No background capture or scrolling.
 // The caller may retain the acquired material in the matching active note.
-export async function captureMaterial(tabId, api = chrome, crop = imageForAI) {
-  const result = (await api.scripting.executeScript({ target: { tabId }, func: readPageContent, args: ["material"] }))[0]?.result;
-  if (!result) throw new Error("未能获取当前阅读材料。");
-  const visuals = result.visuals || [], images = [];
+export async function captureMaterial(tabId, api = chrome, crop = imageForAI, expectedUrl) {
+  const read = async () => {
+    const result = (await api.scripting.executeScript({ target: { tabId }, func: readPageContent, args: ["material"] }))[0]?.result;
+    if (!result) throw new Error("未能获取当前阅读材料。");
+    if (expectedUrl && !samePage(expectedUrl, result.url)) throw new Error("页面已切换，请在当前页面重试。");
+    return result;
+  };
+  let result = await read();
   const current = async () => {
     const tab = await api.tabs.get(tabId);
     const active = (await api.tabs.query({ active: true, windowId: tab.windowId }))[0];
-    if (active?.id !== tabId || !samePage(tab.url, result.url)) throw new Error("页面已切换，请在当前页面重试。");
+    if (active?.id !== tabId || !samePage(tab.pendingUrl || tab.url, result.url)) throw new Error("页面已切换，请在当前页面重试。");
     return tab;
   };
   await current();
+  // A document shell may appear before the article mounts. Retry only an empty
+  // read, without scrolling, recapturing a screenshot or crossing a navigation.
+  if (!result.text?.trim() && !result.visuals?.length && result.retryable && result.status === "unavailable") {
+    await new Promise(resolve => setTimeout(resolve, 650));
+    await current();
+    const next = await read();
+    if (!samePage(next.url, result.url)) throw new Error("页面已切换，请在当前页面重试。");
+    result = next;
+    await current();
+  }
+  const visuals = result.visuals || [], images = [];
   if (visuals.length) {
     try {
       const tab = await current();

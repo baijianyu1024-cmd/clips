@@ -1,4 +1,6 @@
 import {readCompletion} from './ai-stream.js';
+import { sampleBody } from './core.js';
+import { terms } from './learning-retrieval.js';
 import { withImages, validImages, MAX_IMAGES } from "./visual-material.js";
 
 export function conversationTurns(value = [], maxCharacters = 80000) {
@@ -50,10 +52,28 @@ export function understandingPrompt(input) {
 }
 
 export function contextForQuery(query, source = "", selectionContext = "") {
-  const index = source.toLocaleLowerCase().indexOf(query.trim().toLocaleLowerCase());
-  const start = index < 0 ? 0 : Math.max(0, index - 4000);
-  const excerpt = source.slice(start, start + 10000);
-  return [selectionContext && `选中文字附近：\n${selectionContext.slice(0, 4000)}`, excerpt && `页面上下文${start || source.length > 10000 ? "（节选）" : ""}：\n${excerpt}`].filter(Boolean).join("\n\n").slice(0, 14000);
+  let excerpt = source;
+  if (source.length > 10000) {
+    const text = source.toLowerCase(), needle = query.trim().toLowerCase();
+    const index = needle ? text.indexOf(needle) : -1;
+    if (index >= 0) {
+      const start = Math.min(source.length - 10000, Math.max(0, index - 4000));
+      excerpt = source.slice(start, start + 10000);
+    } else {
+      // A question rarely occurs verbatim. Rank overlapping windows locally,
+      // using the same Chinese and English terms as library search.
+      const tokens = terms(needle);
+      let best = 0, offset = -1;
+      for (let pos = 0; pos < text.length; pos += 1400) {
+        const part = text.slice(pos, pos + 1800);
+        const score = tokens.reduce((sum, token) => sum + (part.includes(token) ? token.length : 0), 0);
+        if (score > best) { best = score; offset = pos; }
+      }
+      const start = Math.min(source.length - 10000, Math.max(0, offset - 4000));
+      excerpt = offset < 0 ? sampleBody(source, 10000) : source.slice(start, start + 10000);
+    }
+  }
+  return [selectionContext && `选中文字附近：\n${selectionContext.slice(0, 4000)}`, excerpt && `页面上下文${source.length > 10000 ? "（节选）" : ""}：\n${excerpt}`].filter(Boolean).join("\n\n").slice(0, 14000);
 }
 
 export function understandingThoughtPrompt(input) {

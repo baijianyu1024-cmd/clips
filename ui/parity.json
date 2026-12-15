@@ -134,7 +134,7 @@
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "adapter.js": {
-      "reference": "7cb495a07b234342a24d3ac8463de0ff7a465e536366503cd143cdc72960d033",
+      "reference": "05e8cc755a562cd126dfd71007a35e4382d6c3e2e3bed067ba4dba31ce6f8132",
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "storage.html": {
@@ -142,11 +142,11 @@
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "core.js": {
-      "reference": "297e888630f4d034caba2a6118d8333f18d5576951b6099cdd965ec0c2b92965",
+      "reference": "f82be97c750520f18971b63f1aef55ea6f7e6f8ec834ee2c6db48312dfd785bc",
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "background.js": {
-      "reference": "33e2ea1d56f048c9d6c91083f53e4ba05512c47436c01b2843cacca7fe71ab36",
+      "reference": "01fc45f9608da0a5ceed0a7dc383033122433f23798a5019b56d492da88f8bd7",
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "library.js": {
@@ -158,7 +158,7 @@
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "panel.js": {
-      "reference": "5013f9f7a4ced3a3fa44d2aa8a132653b7fac7969b8eecbabcae601747f0415c",
+      "reference": "4ca6ebd8f83eb3ea745ec3cfe862139efce17f0e7e40c723f1267ce5aa2a6497",
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "storage-target.js": {
@@ -170,7 +170,7 @@
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "manifest.json": {
-      "reference": "a54b71c00eb295eea100895e02b38e8b2bc58345e845d6511c5b7176dd1c61d8",
+      "reference": "e1d05587f5bca67cccf40758009af03f88b3cf346fe6c270526a1bdf0f754709",
       "reason": "Storage routing, private cloud connection, or legacy compatibility; shared feature code is checked separately."
     },
     "storage.js": {
@@ -217,18 +217,18 @@
     "extension/content-edit.js": "77d015316b8739e845d45e7cf6247f8a49686272667d9c9f55e23e754f865c97",
     "extension/library-platform.js": "13dd485840693f0663f2c1fb3d21dedc75faaa9d161f28e45c4323671d668e45",
     "extension/preview.html": "3fe8e2063168fe5535b47c0262c151ad07d03150ec5e1d985d748a55494f32c6",
-    "extension/adapter.js": "928fce33dece2d2407aeaee7fc147e45cb00308be445e0c50f5afa999709a01a",
+    "extension/adapter.js": "44e703313fcbd9db7f3a9f3307928974c63d04f8f1b5c54bb4474ae5e2a67a08",
     "extension/quote-context.js": "43a7482cf724f1f8c884cafeb428c86b2293b9a8c8740134b8286fb64479b3d7",
     "extension/markdown-editor.js": "046b44dffb499c42cc3645fe52f38f32d4123a7510e5944c5ab210d6ff854c2a",
     "extension/library.css": "bcb29644a1b7584142c7c6e4dc2ff7764275427eb572b790c5b935fa753aaca4",
     "extension/transcript-assistant.js": "f7b2f322caa78714d2c5b3b0c522b6aae403f411c78919418dc4fdbdbdc225e0",
     "extension/transcript-ai.js": "a0ac8be7ad2491040d246f8de177e8e0d3fe679e3431831ac25a3237ee7455ba",
     "extension/storage.html": "7a4bf72b13bb34671546b64263861c12ab1e3478280abd4cd478f46158ec7883",
-    "extension/link-metadata.js": "c2729bd147d56e8d9ada5273da200e7a88e9c257ea95c28d6253c67e4daa9f4b",
+    "extension/link-metadata.js": "8266adbd9170caf86b8e7941b3f7e7245875b136989ccdad8443fe8e85b095f5",
     "extension/youtube-entry.js": "617b5b8cbe005a347bdd26bf565221bc767aa46f125fc93284da89f30a229f3c",
     "extension/learning-engine.js": "649d1f0345c06412aca4e2a57a34851f77a083d8099514657e671fa80f8f99d6",
-    "extension/core.js": "8dcf9f6ef89f5f0a526a903631c6b764ba8475831af592daec0cc35b4ecdf563",
-    "extension/background.js": "862e4f2b03f49a3d1e16a1472bcc5e8fe433eb8b9a411087d599c65fe344e602",
+    "extension/core.js": "33f498aa4286678cdd3daa3fdae3d93aed6bbc578fa863d04a6aa5b10ecfa234",
+    "extension/background.js": "f0204e751ac3f9371b7bc23b41e7c5172b8f1ea312f44a2a135ccbb5ce83e024",
     "extension/queue-title-sync.js": "22e0c268a2e7d84cbd8e5e654e80ece69ed6fa637ba106ebc3d1cd998a098edf",
     "extension/library-entry.jsx": "e4d3e0bad2edbe3dbbca784722cc7688d5d0a23446b43a40c24ef4b1ba339772",
     "extension/learning.html": "7d612163d73f4e8659f514e2fbb12aec0e74953637fa637081afaac45dc2ded6",
@@ -236,16 +236,16 @@
     "extension/preview.css": "d5d45bc8815d8c2c48e9bc2c211323691b7e7c627915753cdf780d8eb62a3d26",
     "extension/learning.css": "3ac5ebd8cffff89f0fc507afc020eb405c74f4faaa8dc6aef010a86064852c44",
     "extension/markdown.css": "15b03134f147d771e1208d77d60fe540993e1b0ae0d66710b576b4cbacf958fa",
-    "extension/reading-tools.js": "be33b58d5a7eda20d62a76a9c7b0d2e8e0ff281b64dc0ca9204ce2b4fcefc21c",
+    "extension/reading-tools.js": "c2159dada8043a9e111cb7e826f5bcad4fca6cce619fe6fc00157eff78c8f403",
     "extension/preview.js": "064a53f639265abe5ae204f611f3112ed84ada569df43dd420f482825610ae08",
     "extension/youtube-content.js": "d4bb4604782d8649766c40ece4cb7d9076ecf511cd63d64933bce2b8ad4eb646",
     "extension/library.html": "634f8434e27ac458844f2ec8921ad975e9a3e8306caa270097e43b0024cc02c6",
-    "extension/understanding.js": "416a0a6a44a93122898b2a42f9fa6be63332446943161a5200e94c5bd71f706c",
+    "extension/understanding.js": "46e464d484bd0ebd3320309b970a476aa125d28970c929da3df519c2bb4c250f",
     "extension/library.js": "92781f786a647f3ddc8b13c5b0b5887be71646acc863d22a6c01c2a9e857c040",
     "extension/youtube.js": "ae7aadb7844d5c02a28f42c86914621a78a33fdb6f9cfc5a3ad7ad732bb84084",
     "extension/record-editor.js": "ea7c21e8f8aa9d33255549aa3010b1e6ec891e58045e7508a882ba33fbb3de6e",
     "extension/save-context.js": "a1495dce554e2ba77016f7c7c995a1ca0ade0292a08cadd6c2c6b32ac1ec7e4a",
-    "extension/panel.js": "8fd890c463874e04b0dd3910c0f70e1c296b598b8b105b3e7b206c7ef5b036de",
+    "extension/panel.js": "e3df60ca00750e3ed8f04668047fce7893d064c968db3cad5f24755fbc9eb685",
     "extension/draft-store.js": "cb0e59d36aa568ce9c7efedf85a9df4baa0c53923f15be2b5befae622c02d8d4",
     "extension/note-fields.js": "a2c191fa3c0b7a67672544b591a8f3777add8e7b63af210b6c5689c55f265f5c",
     "extension/transcript-panel.js": "8269d63f547fe073db234b7bb0bddd2c958d0487cd06e9482facdd79461bd51c",
@@ -255,17 +255,17 @@
     "extension/quick-quote.js": "b55d0bebd6c9f3b3d93f18ba68ebe76b57e967619fb58b301d979686a8d2381f",
     "extension/storage-target.js": "cdf5e9778b829c8d783fe0b4bfa6fce1bca341a6ac46377c83da5fe4adff66fd",
     "extension/THIRD_PARTY_NOTICES.txt": "bdd7dccb73386edcce4d0c5318af9a305b789a6c18883aed4fd5c236acf4fde8",
-    "extension/page-content.js": "600639e20645ca8fbb757cab1553d5da7fd9c9c598ce2549d16d8901784540af",
+    "extension/page-content.js": "d566abb493b102cd0d6bb31749088280ab2230f6c2d964a295a4fbdf9c792763",
     "extension/panel.html": "89e58d0f364309fa2d1f819aa4ce08719911b4951adc563f5e8dbd5dc70f4195",
     "extension/learning-ui.js": "0e47502278fc4525f1dba78b96354c2d2374b9519b8c081dc1e0c01506241332",
-    "extension/manifest.json": "32defee46f93615acda606ee1cc14d97b7a13cc8a2ef7a8395c696fd069126d8",
+    "extension/manifest.json": "220c1ee27c6592e2f70e8bdff7004d031cd3c633c9f3e18c3bca915f4951615b",
     "extension/stream-request.js": "e320b5fb39fda800ce9df347a6812c7be60af2807baddd3baa57cafd2da2d26a",
     "extension/transcript-service.js": "113edd0679a3d2c1be56200befaebbe9131fdc6ecbe0d840ba0917464aba670d",
-    "extension/visual-material.js": "58d54cc2b7b01771c8aaeee8298e13d2facee2d3d010f2a6c099169f9aab53e0",
+    "extension/visual-material.js": "ce3bf3e58b2b269021fa536bab412e1146f99357518968503ae47c374d238ca7",
     "extension/learning-model.js": "ba0343382a915a83e95a3c7c25edc0871d82b81f50cfeb4dc1997de84ff60616",
-    "extension/summary-material.js": "780418124b43537a979fdbeab34aabaee8b8a8463210020fd820d27a3618115a",
-    "extension/learning-capture.js": "e75bc2b20c3d1849b2918e08c5619614e8b2dd9c572eaa508bb12853aca2af52",
-    "extension/learning-retrieval.js": "59303611028a5b8763b83681761258c428c4ad9bf10de9c4e24e3d061a14fa87",
+    "extension/summary-material.js": "d2ed96986911f83261b505f681cdf060d18371b52444bd986019b620ad2dd648",
+    "extension/learning-capture.js": "d6f8c24d19d215f2a7afd45da8f7e48b3bd016de89d6a0af136eaadcc89be693",
+    "extension/learning-retrieval.js": "6a9a06b71442243193c591233ba79cbc9072f54be493d6beb6789339ad3cfb70",
     "extension/image-drafts.js": "662a44b6f0f2f64847a59904a7b010ad670c32c4c5e6b8e740b3c5e45e098a95",
     "extension/panel.css": "39b989eb1b73051b97905442b3e280614fa95a6ac60a1d7badd0faa7a37041da",
     "extension/summary-policy.js": "e181d4cb19fcb5be5d271f06af94239e7d7039e6daa63528b9d9d31a4066e803",

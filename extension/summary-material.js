@@ -1,4 +1,5 @@
 import { coreMaterial } from "./core.js";
+import { savedPageText } from "./learning-capture.js";
 import { MAX_IMAGES, imageForAI } from "./visual-material.js";
 
 export async function prepareCoreMaterial(note, { readPage, cloud, resize = imageForAI, sourceMode = "page", supplement = "" }) {
@@ -15,6 +16,11 @@ export async function prepareCoreMaterial(note, { readPage, cloud, resize = imag
       source.reason = `页面材料未获取：${error.message}`;
     }
   }
+  if (sourceMode === "page" && !readPage && cloud) {
+    // Off-page summaries must have one unambiguous source. The live reader
+    // handles its own fallback, including notes that have several sources.
+    source = await savedPageText(note, null, cloud) || source;
+  }
   source = { ...source, images: [...(source.images || [])] };
   const attachments = [
     ...(note.images || []).map(image => ({ ...image, context: "笔记中保存的图片" })),
@@ -29,7 +35,16 @@ export async function prepareCoreMaterial(note, { readPage, cloud, resize = imag
     } catch { missing++; }
   }
   if (missing) { source.status = "partial"; source.reason += ` ${missing} 张已存图片本次未包含。`; }
+  if (sourceMode === "page" && !source.text?.trim() && !source.images.length && !supplement
+      && !note.summary && !note.thought && !note.clips?.length && !note.reviews?.length) {
+    throw new Error((readPage && source.reason || "未找到这篇笔记对应的原文副本。") + " 请打开原文，等正文加载后再点「生成摘要」。");
+  }
   const material = coreMaterial(note, source, supplement);
   if (supplement && material.text) material.scope = "含我的补充 · " + material.scope;
-  return { ...material, supplement };
+  const pageStatus = sourceMode !== "page" ? "" : [
+    source.fromSnapshot ? "使用已存原文" : !source.text?.trim() ? "未读到正文"
+      : source.retained ? "可读正文已保存" : "",
+    source.retentionWarning,
+  ].filter(Boolean).join(" · ");
+  return { ...material, supplement, pageStatus };
 }

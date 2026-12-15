@@ -513,7 +513,7 @@ function renderSourceHint() {
   const sourceMode = $("#ai-source").value;
   $("#ai-optional").textContent = sourceMode === "supplement" ? "必填" : "选填";
   const hints = {
-    page: "DeepSeek · 使用可读取的原文、图片、随读记录和补充信息",
+    page: "DeepSeek · 可读原文和配图会保存到这篇笔记，供后续对话引用",
     records: "DeepSeek · 使用随读记录、已存图片和补充信息",
     supplement: "DeepSeek · 仅使用补充信息",
   };
@@ -527,6 +527,7 @@ function keepSummaryDraft() {
 function renderUsedMaterial(material) {
   $("#ai-used").hidden = !material;
   $("#ai-used").dataset.requestId = material?.requestId || "";
+  $("#ai-used summary").textContent = material?.pageStatus ? material.pageStatus + " · 查看材料" : "查看本次使用的材料";
   $("#ai-scope").textContent = material?.scope || "";
   for (const [selector, value] of [["#ai-used-reading", material?.text], ["#ai-used-extra", material?.supplement]]) {
     $(selector).hidden = !value;
@@ -570,7 +571,7 @@ async function generate() {
     const material = await prepareCoreMaterial(note, {
       cloud: adapter.cloud, sourceMode, supplement,
       readPage: matches(note, page.url) ? async () => {
-        const source = await readingTools.read({ refresh: true });
+        const source = await readingTools.read({ refresh: true, note });
         if (!matches(note, source.url)) throw new Error("页面已切换，请重新生成。");
         return source;
       } : null,

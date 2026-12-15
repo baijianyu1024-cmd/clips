@@ -17,7 +17,7 @@ export function sourceUrlKey(raw) {
   try {
     const normalized = normalizeSourceUrl(raw); if (!normalized) return '';
     const u = new URL(normalized);
-    if (u.hostname === 'mp.weixin.qq.com' && u.pathname === '/s' && u.searchParams.has('__biz') && u.searchParams.has('mid') && u.searchParams.has('idx')) {
+    if (u.hostname === 'mp.weixin.qq.com' && u.pathname === '/s' && ['__biz', 'mid', 'idx'].every(k => u.searchParams.getAll(k).length === 1 && u.searchParams.get(k).trim())) {
       const params = new URLSearchParams();
       for (const k of ['__biz', 'mid', 'idx']) params.set(k, u.searchParams.get(k));
       u.search = params.toString();
